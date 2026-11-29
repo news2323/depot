@@ -487,6 +487,17 @@ def _held(pf):
     return {k: since.get(k) for k, q in qty.items() if q > 1e-9}
 
 
+def _owned(pf):
+    """Aktien in allen Teildepots (Hauptdepot, Fenja, Jakob): Sie bekommen in screen.json eine Zeile, damit die
+    Detailansicht ihren Platz im Strategie-Ranking zeigt (Jakobs Wunsch vom 29.11.2026). Wie _held mit alias."""
+    qty = {}
+    for t in pf.get("transactions") or []:
+        if t.get("type") in ("buy", "sell") and (t.get("kind") or "stock") == "stock":
+            k = asset_key("stock", str(t.get("alias") or t.get("symbol") or "").upper())
+            qty[k] = qty.get(k, 0) + float(t.get("qty") or 0) * (1 if t["type"] == "buy" else -1)
+    return [k for k, q in qty.items() if q > 1e-9]
+
+
 def _day_of(iso):
     try:
         return (datetime.date.fromisoformat(str(iso)[:10]) - datetime.date(1970, 1, 1)).days
@@ -619,7 +630,7 @@ def fund_info(syms, yf, out, prev=None):
 
 def extra_hist(pf, assets, members):
     """Gehaltene und beobachtete Aktien außerhalb der Auswahl (z. B. SK Hynix): Tageskurse aus daily.json für Stärke und Stopp."""
-    keys = set(_held(pf)) | {asset_key(w.get("kind") or "stock", str(w.get("symbol") or "").upper()) for w in pf.get("watchlist") or []}
+    keys = set(_held(pf)) | set(_owned(pf)) | {asset_key(w.get("kind") or "stock", str(w.get("symbol") or "").upper()) for w in pf.get("watchlist") or []}
     out = {}
     for k in keys:
         kind, sym = k.split(":", 1)
@@ -636,7 +647,7 @@ def watch_syms(prev, pf, members, extra=40):
     prev = prev or {}
     uni = set(members) | set(MARKETS)
     keys = list((prev.get("ranked") or [])[:extra]) + [x.get("key", "") for x in (prev.get("ideal") or {}).get("model") or []]
-    keys += list(_held(pf)) + [asset_key(w.get("kind") or "stock", str(w.get("symbol") or "").upper()) for w in pf.get("watchlist") or []]
+    keys += list(_held(pf)) + _owned(pf) + [asset_key(w.get("kind") or "stock", str(w.get("symbol") or "").upper()) for w in pf.get("watchlist") or []]
     out = []
     for k in keys:
         s = k.split(":", 1)[-1]
@@ -699,8 +710,10 @@ def build(store, pf, base, push, fg=None, mfg=None, extra=None, live=None, today
     held, alias = _held(pf), alias_sources(pf)
     watch = [asset_key(w.get("kind") or "stock", str(w.get("symbol") or "").upper()) for w in pf.get("watchlist") or []]
     want = [asset_key("stock", s) for s in R[:40]] + [asset_key("stock", it["sym"]) for it in st["items"]]
-    want += [asset_key("stock", e["sym"]) for e in st["stopped"]] + list(held) + watch
+    want += [asset_key("stock", e["sym"]) for e in st["stopped"]] + list(held) + watch + _owned(pf)
     vals = sorted(f["rs_raw"] for f in F.values())
+    # Platz nach Stärke unter allen Titeln der Auswahl, auch ohne Aufwärtstrend (Detailansicht)
+    place = lambda v: len(vals) - bisect.bisect_right(vals, v) + 1
     rows = {}
     for key in want:
         kind, sym = key.split(":", 1)
@@ -708,6 +721,7 @@ def build(store, pf, base, push, fg=None, mfg=None, extra=None, live=None, today
             continue
         if sym in F:
             r = _row(key, sym, F[sym], members, info, rank.get(sym), cur_of=base.get("cur"))
+            r["pos"] = place(F[sym]["rs_raw"])
             d, c = cal[px[sym][0]:], px[sym][1]
         else:
             h = (extra or {}).get(sym)
@@ -717,6 +731,7 @@ def build(store, pf, base, push, fg=None, mfg=None, extra=None, live=None, today
             f["rs"] = rs_rating(vals, f["rs_raw"])
             r = _row(key, sym, f, members, info, None, h.get("name") or "")
             r["member"] = False
+            r["pos"] = place(f["rs_raw"])
             d, c = h["d"], h["c"]
         if key in held:
             r["stop"] = stop_state(d, c, _day_of(held[key]), stop)

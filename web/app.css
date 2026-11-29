@@ -357,6 +357,7 @@ ul.dots li:before{content:"";position:absolute;left:2px;top:12px;width:6px;heigh
 .meter i{width:9px;height:6px;border-radius:2px;background:var(--surface3)}
 .meter.t0 i.on{background:var(--down)}.meter.t1 i.on{background:color-mix(in srgb,var(--down) 55%,transparent)}.meter.t2 i.on{background:var(--ink3)}.meter.t3 i.on{background:color-mix(in srgb,var(--up) 60%,transparent)}.meter.t4 i.on{background:var(--up)}
 .ratehead{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.rankbig{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
 .ratemain{flex:1;min-width:160px;display:grid;gap:4px}
 .ratelabel{font-size:18px;font-weight:700;letter-spacing:-.01em}
 .rateai{text-align:right;display:grid;gap:4px;justify-items:end}

@@ -64,7 +64,6 @@ def stock_prompt(a, q, d, today):
              "erwartetes KGV": fund.get("forward_pe"), "PEG": fund.get("peg"),
              "Analystenziel (Mittel)": fund.get("target_mean"), "52-Wochen-Hoch": (d.get("tech") or {}).get("high52"),
              "52-Wochen-Tief": (d.get("tech") or {}).get("low52"), "200-Tage-Linie": (d.get("tech") or {}).get("sma200"),
-             "technische Nachkauf-Zonen": [x["price"] for x in d.get("levels") or []],
              "IR-Seite laut Yahoo": fund.get("ir_website") or fund.get("website")}
     vis = (d.get("valuation") or {}).get("vision") or {}
     if vis.get("implied") is not None:
@@ -85,8 +84,8 @@ Recherchiere mit der Websuche, bevorzugt auf der Investor-Relations-Seite des Un
 
 Bekannte Kennzahlen (Stand heute): {json.dumps(facts, ensure_ascii=False)}
 
-Leite daraus ab, ob die Aktie eher unterbewertet, fair oder überbewertet ist, und nenne bis zu drei Kurszonen,
-an denen ein Nachkauf sinnvoll wäre, jeweils mit Begründung. Das ist eine Einschätzung, keine Anlageberatung.
+Leite daraus ab, ob die Aktie eher unterbewertet, fair oder überbewertet ist, jeweils mit Begründung.
+Das ist eine Einschätzung, keine Anlageberatung.
 
 {STYLE}
 Struktur:
@@ -99,11 +98,9 @@ Struktur:
  "last_quarter": {{"period": "z. B. Q3 2026", "date": "YYYY-MM-DD", "revenue": "", "revenue_growth": "", "eps": "", "vs_expectations": "", "guidance": "", "highlights": ["2–4 Punkte"], "source_url": ""}},
  "next_earnings": {{"date": "YYYY-MM-DD", "confirmed": true}},
  "dividend": {{"amount": "", "frequency": "", "ex_date": "YYYY-MM-DD", "pay_date": "YYYY-MM-DD", "yield_pct": null, "note": ""}},
- "buy_zones": [{{"price": 0.0, "reason": ""}}],
  "risks": ["2–3 Punkte"], "catalysts": ["2–3 Punkte"],
  "ir_url": "", "sources": [{{"name": "", "url": ""}}]}}
-score ist eine ganze Zahl von 1 bis 10: 1 = deutlich überbewertet, 5 bis 6 = fair, 10 = deutlich unterbewertet.
-Kurse in buy_zones in {q.get('currency') or 'der Handelswährung'}."""
+score ist eine ganze Zahl von 1 bis 10: 1 = deutlich überbewertet, 5 bis 6 = fair, 10 = deutlich unterbewertet."""
 
 
 def crypto_prompt(a, q, d, today):
@@ -114,8 +111,7 @@ def crypto_prompt(a, q, d, today):
              "Futures-Kaufdruck 24 Std.": ((flow.get("fut") or {}).get("24") or {}).get("ratio"),
              "Open Interest USD": flow.get("oi_total"), "OI-Änderung 24 Std. %": (flow.get("oi_chg") or {}).get("24"),
              "Funding je 8 Std. %": flow.get("funding_avg"),
-             "200-Tage-Linie": (d.get("tech") or {}).get("sma200"), "Jahreshoch": (d.get("tech") or {}).get("high52"),
-             "technische Nachkauf-Zonen": [x["price"] for x in d.get("levels") or []]}
+             "200-Tage-Linie": (d.get("tech") or {}).get("sma200"), "Jahreshoch": (d.get("tech") or {}).get("high52")}
     oc = d.get("onchain") or {}
     facts.update({"Marktwert USD": oc.get("mcap"), "voll verwässerter Wert USD": oc.get("fdv"),
                   "Gebühren 30 Tage USD (DeFi Llama)": oc.get("fees_30d"), "Einnahmen des Protokolls 30 Tage USD": oc.get("rev_30d"),
@@ -128,7 +124,7 @@ Marktdaten von den Börsen (Stand heute): {json.dumps(facts, ensure_ascii=False)
 
 Recherchiere mit der Websuche die wichtigsten Nachrichten der letzten Tage und anstehende Termine
 (Token-Unlocks, Upgrades, Listings, ETF-Entscheidungen). Ordne ein, ob der Markt eher überhitzt, neutral oder abgekühlt ist,
-was die Derivate-Daten (Spot gegen Futures, Open Interest, Funding) bedeuten, ob der Marktwert zu den Einnahmen des Protokolls passt (falls oben angegeben), und nenne bis zu drei Kurszonen für Nachkäufe.
+was die Derivate-Daten (Spot gegen Futures, Open Interest, Funding) bedeuten, und ob der Marktwert zu den Einnahmen des Protokolls passt (falls oben angegeben).
 Das ist eine Einschätzung, keine Anlageberatung.
 
 {STYLE}
@@ -136,26 +132,23 @@ Struktur:
 {{"summary": "2–3 Sätze", "business": {{"what": "1–2 einfache Sätze, was das Projekt tut", "money": "1–2 Sätze, womit es Einnahmen erzielt und ob sie an Token-Halter gehen"}}, "verdict": "unterbewertet|fair|überbewertet", "score": 5, "confidence": "niedrig|mittel|hoch",
  "valuation_reasoning": "2–3 Sätze", "flow_comment": "2 Sätze zu Spot, Futures, Open Interest und Funding",
  "events": [{{"date": "YYYY-MM-DD", "title": ""}}],
- "buy_zones": [{{"price": 0.0, "reason": ""}}],
  "risks": ["2–3 Punkte"], "catalysts": ["2–3 Punkte"], "sources": [{{"name": "", "url": ""}}]}}
-score ist eine ganze Zahl von 1 bis 10: 1 = deutlich überbewertet, 5 bis 6 = fair, 10 = deutlich unterbewertet.
-Kurse in buy_zones in USD."""
+score ist eine ganze Zahl von 1 bis 10: 1 = deutlich überbewertet, 5 bis 6 = fair, 10 = deutlich unterbewertet."""
 
 
 def depot_prompt(rows, today):
     return f"""Heute ist {today}. Hier ist ein privates Depot aus Aktien und Krypto (Gewichte in Prozent, Gewinn seit Kauf in Prozent,
-regelbasierte Bewertung, KI-Urteil je Titel, technische Nachkauf-Zonen). Die Watchlist steht mit Gewicht 0 dabei.
+regelbasierte Bewertung, KI-Urteil je Titel). Die Watchlist steht mit Gewicht 0 dabei.
 
 {json.dumps(rows, ensure_ascii=False)}
 
 Gib eine ehrliche Einschätzung: Wo liegen Klumpenrisiken? Welche Titel wirken überbewertet, welche unterbewertet?
-Welche könnte man nachkaufen und ab welchem Kurs? Stütze dich nur auf die Daten oben. Keine Anlageberatung, keine Garantien.
+Stütze dich nur auf die Daten oben. Keine Anlageberatung, keine Garantien.
 
 {STYLE}
 Struktur:
 {{"headline": "ein Satz, max. 12 Wörter", "summary": "3–4 Sätze",
  "overvalued": [{{"symbol": "", "reason": ""}}], "undervalued": [{{"symbol": "", "reason": ""}}],
- "buy_candidates": [{{"symbol": "", "level": "Kurs oder Zone mit Währung", "reason": ""}}],
  "risks": ["2–4 Punkte"]}}"""
 
 
@@ -231,7 +224,6 @@ def depot_rows(assets, res, market, daily, pos):
                      "punkte_regel_1_bis_10": (d.get("valuation") or {}).get("rating"),
                      "bewertung_regel": (d.get("valuation") or {}).get("label"),
                      "urteil_ki": ((res.get(key) or {}).get("claude") or {}).get("verdict"),
-                     "nachkauf_zonen": [x["price"] for x in d.get("levels") or []],
                      "sektor": (d.get("fund") or {}).get("sector")})
     return rows
 

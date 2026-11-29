@@ -2,7 +2,7 @@
 
     python3 -m tracker.update fast    Kurse, Krypto-Flows, Alerts (alle paar Minuten)
     python3 -m tracker.update loop 50 dasselbe alle 5 Minuten, 50 Minuten lang (für die zeitgesteuerten Läufe)
-    python3 -m tracker.update daily   Kursverläufe, Kennzahlen, Dividenden, Nachkauf-Zonen (einmal täglich)
+    python3 -m tracker.update daily   Kursverläufe, Kennzahlen, Dividenden (einmal täglich)
     python3 -m tracker.update all     beides
 """
 import datetime
@@ -423,10 +423,6 @@ def check_moves(store, pf, market, state, fx=None):
         label = ((q.get("flow_read") or {}).get("24") or {}).get("label")
         if label:
             lines.append("Bewegung: %s." % label)
-        below = [x for x in info.get("levels") or [] if q.get("price") and x.get("price") and x["price"] < q["price"]]
-        if below and chg < 0:
-            z = max(below, key=lambda x: x["price"])
-            lines.append("Nächste Nachkauf-Zone: %s %s." % _show(q, z["price"], fx))
         lines.append("Keine Anlageberatung.")
         push(pf, title, "\n".join(lines))
     return len(hits)
@@ -482,9 +478,7 @@ def run_daily(store):
         own, mkt = _perf_6m(h, crypto), market_6m["crypto" if crypto else "stock"]
         if tech and own is not None and mkt is not None and a["symbol"] not in ("BTC", "^GSPC"):
             tech["rel_6m"] = own - mkt
-        lows = analytics.swing_lows(h["d"], h["c"])
-        entry = {"hist": {"d": h["d"], "c": h["c"]}, "currency": h["currency"], "tech": _round(tech),
-                 "levels": analytics.buy_levels(price, tech, lows)}
+        entry = {"hist": {"d": h["d"], "c": h["c"]}, "currency": h["currency"], "tech": _round(tech)}
         # Momentum-Signal gegen den Markt (Aktien und ETFs: S&P 500, Coins: Bitcoin; die beiden selbst ohne Vergleich)
         bm = hist_cache.get(asset_key("crypto", "BTC") if crypto else asset_key("stock", "^GSPC"))
         mom = analytics.momentum(h["c"], bm["c"] if bm and a["symbol"] not in ("BTC", "^GSPC") else None, crypto)

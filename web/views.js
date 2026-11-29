@@ -87,7 +87,6 @@ const meter = r => r == null ? '' : `<span class="meter t${tierOf(r)}" role="img
 const aiScore = ai => ai && ai.score >= 1 && ai.score <= 10 ? Math.round(ai.score) : null;
 const aiChip = ai => !ai || !(ai.verdict || aiScore(ai)) ? '' : `<span class="chip ${aiScore(ai) ? (aiScore(ai) >= 7 ? 'good' : aiScore(ai) <= 4 ? 'bad' : '') : valClass(ai.verdict)}">${aiScore(ai) ? aiScore(ai) + ' · ' : ''}${esc(ai.verdict || '')}</span>`;
 const chg = (v, d = 2) => v == null || isNaN(v) ? '<span class="muted">–</span>' : `<span class="num ${v >= 0 ? 'pos' : 'neg'}">${pctS(v, d)}</span>`;
-const zoneOf = key => { const p = A(key).price; return p == null ? null : (D(key).levels || []).find(l => l.price < p) || null; };
 const typeOf = key => isCoin(key) ? 'Krypto' : isFund(key) ? 'ETFs' : 'Aktien';
 const flt = (id, opts) => { const cur = (S.flt || {})[id] || opts[0]; return `<div class="seg">${opts.map(o => `<button data-act="flt" data-id="${id}" data-v="${o}" class="${o === cur ? 'on' : ''}">${o}</button>`).join('')}</div>`; };
 const fltOn = (id, def = 'Alle') => (S.flt || {})[id] || def;
@@ -124,7 +123,6 @@ const COL = {
   day: {id: 'day', label: 'Heute', cls: 'r', num: true, sort: r => A(r.key).change_pct, html: r => chgA(A(r.key).change_pct)},
   m1: {id: 'm1', label: '1 Monat', cls: 'r hm', num: true, sort: r => (D(r.key).tech || {}).perf_1m, html: r => chg((D(r.key).tech || {}).perf_1m, 1)},
   rng: {id: 'rng', label: '52 Wochen', cls: 'r hm', num: true, sort: r => { const t = D(r.key).tech || {}, p = A(r.key).price; return t.high52 > t.low52 && p != null ? (p - t.low52) / (t.high52 - t.low52) : null; }, html: r => rangeBar(r.key)},
-  zone: {id: 'zone', label: 'Nachkauf-Zone', cls: 'r hm', num: true, sort: r => { const l = zoneOf(r.key); return l ? l.price / A(r.key).price - 1 : null; }, html: r => { const l = zoneOf(r.key); return l ? `<div class="num">${px(r.key, l.price)}</div><div class="ts num">${nf((l.price / A(r.key).price - 1) * 100, 1)} %</div>` : '<span class="ts">–</span>'; }},
   value: {id: 'value', label: 'Wert', cls: 'r', num: true, sort: r => r.p.value, html: r => `<div class="num tn">${eur(r.p.value, 0)}</div><div class="ts num hd ${sign(r.p.pnl)}">${pctS(r.p.pnlPct, 1)}</div>`},
   pnl: {id: 'pnl', label: 'Gewinn', cls: 'r hm', num: true, sort: r => r.p.pnlPct, html: r => `<div class="num ${sign(r.p.pnl)}">${eurS(r.p.pnl)}</div><div class="ts num">${pctS(r.p.pnlPct, 1)}</div>`},
   weight: {id: 'weight', label: 'Anteil', cls: 'r hm', num: true, sort: r => r.p.weight, html: r => `<div class="wbar2"><span><i style="width:${Math.min(100, r.p.weight * 2.5)}%"></i></span><b class="num">${nf(r.p.weight, 1)} %</b></div>`},
@@ -327,7 +325,7 @@ function fgCard() {
 function vHome(c) {
   if (!c.txs.length) return `<div class="grid">${card('Willkommen', 'Trag deine ersten Käufe ein, dann rechnet das Dashboard los.',
     `<p class="body">Du gibst Aktien und Coins mit Kaufdatum, Stückzahl und Preis ein. Kurse, Dividenden, Quartalstermine,
-    Krypto-Flows und Nachkauf-Zonen kommen automatisch dazu.</p><div class="btnrow"><button class="btn" data-act="addtx">Ersten Kauf eintragen</button>
+    Krypto-Flows und Bewertung kommen automatisch dazu.</p><div class="btnrow"><button class="btn" data-act="addtx">Ersten Kauf eintragen</button>
     <button class="btn ghost" data-act="addwatch">Titel beobachten</button></div>`)}</div>`;
   const ps = perfStats(), ap = S.analysis.portfolio;
   const cal = (S.digest.calendar || []).filter(e => isMine(e) || e.category === 'Fed' || e.category === 'Makro').slice(0, 6);
@@ -361,7 +359,7 @@ function vHome(c) {
     ${card('Nächste Termine', 'Deine Titel, Fed und Konjunktur', cal.length ? calCompact(cal) + `<div class="btnrow" style="margin-top:10px"><button class="btn sm ghost" data-act="tab" data-v="cal">Alle Termine</button></div>` : '<p class="empty">Keine Termine bekannt.</p>', '', 'span5')}
     ${ap ? `<details class="card fold span12"><summary><div><h2>Einschätzung der Recherche</h2><p class="sub">${esc(ap.headline)} · ${esc(ago(ap.at))}</p></div><span class="chev"></span></summary>
       <div class="grid half"><div><p class="body">${esc(ap.summary)}</p>${(ap.risks || []).length ? `<p class="sh">Risiken</p><ul class="dots">${ap.risks.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}</div>
-      ${(ap.buy_candidates || []).length ? `<div><p class="sh" style="margin-top:0">Nachkauf-Kandidaten</p><div class="rows">${ap.buy_candidates.map(b => `<div class="row"><div class="l"><div class="t">${tag(keyBySym(b.symbol))}<span>${esc(b.level)}</span></div><div class="x">${esc(b.reason)}</div></div></div>`).join('')}</div></div>` : ''}</div>
+</div>
       <p class="hint">Recherche von Claude. Keine Anlageberatung.</p></details>` : ''}
   </div>`;
 }
@@ -443,7 +441,6 @@ function drawCharts() {
       const p = c2.pos.find(x => x.key === key), hl = [];
       const avg = p && p.qty > 1e-12 ? (showCur(key) === 'EUR' ? p.cost / p.qty : p.avgNative) : null;
       if (avg && near(avg)) hl.push({y: avg, label: 'Dein Einstand ' + money(avg, showCur(key)), color: 'var(--accent)'});
-      (D(key).levels || []).slice(0, 2).forEach(l => { const y = toShow(key, l.price); if (near(y)) hl.push({y, label: 'Nachkauf-Zone ' + px(key, l.price), color: 'var(--up)'}); });
       const mk = c2.txs.filter(t => t.key === key && t.day * 864e5 >= times[0]).map(t => { const i = times.findIndex(x => x >= t.day * 864e5);
         return i < 0 ? null : {x: i, y: pts[i][1], color: t.type === 'buy' ? 'var(--up)' : 'var(--down)', title: `${t.type === 'buy' ? 'Kauf' : 'Verkauf'} ${nf(t.qty, 4)} zu ${money(t.price, t.currency)}`}; }).filter(Boolean);
       const up = pts[pts.length - 1][1] >= pts[0][1];
@@ -454,7 +451,6 @@ function drawCharts() {
       const p = c2.pos.find(x => x.key === key), hl = [];
       const avg = p && p.qty > 1e-12 ? (showCur(key) === 'EUR' ? p.cost / p.qty : p.avgNative) : null;
       if (avg) hl.push({y: avg, label: 'Dein Einstand ' + money(avg, showCur(key)), color: 'var(--accent)'});
-      (D(key).levels || []).slice(0, 2).forEach(l => hl.push({y: toShow(key, l.price), label: 'Nachkauf-Zone ' + px(key, l.price), color: 'var(--up)'}));
       const mk = c2.txs.filter(t => t.key === key).map(t => ({x: t.day, y: toShow(key, priceAt(key, t.day), t.day), color: t.type === 'buy' ? 'var(--up)' : 'var(--down)',
         title: `${t.type === 'buy' ? 'Kauf' : 'Verkauf'} ${nf(t.qty, 4)} zu ${money(t.price, t.currency)}`}));
       const up = pts.length > 1 && pts[pts.length - 1][1] >= pts[0][1];
@@ -556,7 +552,7 @@ function vWatch() {
       ${fd ? `<button class="btn sm ghost" data-act="rearm" data-id="${esc(a.id)}">Wieder scharf</button>` : ''}<button class="xbtn" data-act="delalert" data-id="${esc(a.id)}" title="Löschen">×</button></div></div>`; }).join('')}</div>` : '<p class="empty">Noch keine Alerts.</p>')
       + `<div class="btnrow"><button class="btn" data-act="addalert">Alert anlegen</button></div>
       ${(S.pf.settings || {}).ntfy_topic ? '' : '<div class="note">Für Push aufs Handy fehlt noch der ntfy-Kanal. Du richtest ihn in den Einstellungen ein.</div>'}`)}
-    ${card('Automatische Meldungen', 'Starke Tagesbewegungen', `<p class="body">Bewegt sich ein Titel an einem Tag um mehr als ${nf((S.pf.settings || {}).move_stock ?? 5, 0)} % (Aktien) oder ${nf((S.pf.settings || {}).move_crypto ?? 8, 0)} % (Krypto), kommt eine Meldung mit Punkten und nächster Nachkauf-Zone. Die Schwellen änderst du in den Einstellungen.</p>`)}
+    ${card('Automatische Meldungen', 'Starke Tagesbewegungen', `<p class="body">Bewegt sich ein Titel an einem Tag um mehr als ${nf((S.pf.settings || {}).move_stock ?? 5, 0)} % (Aktien) oder ${nf((S.pf.settings || {}).move_crypto ?? 8, 0)} % (Krypto), kommt eine Meldung mit Punkten und Einordnung. Die Schwellen änderst du in den Einstellungen.</p>`)}
     </div>
   </div>`;
 }
@@ -1242,6 +1238,23 @@ function fitCard(key, v, ai) {
 }
 // Detailansicht: Stärke und Aufwärtstrend nach Wachstums-Momentum (Titel der Auswahl, Depot Jakob, Watchlist);
 // sonst das Momentum-Signal (Coins, ETFs außerhalb der Auswahl)
+// Platz im Strategie-Ranking in der Detailansicht (Jakobs Wunsch vom 29.11.2026): Rang unter den Titeln im Aufwärtstrend,
+// dazu der Platz nach Stärke unter allen Titeln der Auswahl (screen.json → list: rank, pos, rs; breadth: n, trend)
+function rankCard(key) {
+  if (isCoin(key)) return '';
+  const r = scrRow(stratKey(key)), sc = S.screen || {}, br = sc.breadth || {}, n = sc.n || 5, kp = sc.keep_rank || n + KEEP_EXTRA;
+  const held = !!jakobHeld()[stratKey(key)], N = br.n ? nf(br.n, 0) : '–', T = br.trend ? nf(br.trend, 0) : '–';
+  const head = (big, lbl, chip) => `<div class="ratehead"><div class="rankbig num">${big}</div><div class="ratemain"><div class="ratelabel">${lbl}</div><div style="margin-top:6px">${chip}</div></div></div>`;
+  const foot = '<p class="tiny muted" style="margin:10px 0 0">Ranking der Strategie Wachstums-Momentum: Aktien im Aufwärtstrend, sortiert nach Stärke (Rendite mit Dividenden in Dollar, 3 Monate zählen 40 %, 6, 9 und 12 Monate je 20 %). Neu gekauft werden die ersten ' + n + ', gehaltene bleiben bis Platz ' + kp + '. Keine Anlageberatung.</p>';
+  if (!r || r.rs == null) return card('Strategie-Ranking', '', `<p class="body">${isFund(key) ? 'ETFs gehören nicht zur Auswahl der Strategie. Sie wählt nur Aktien aus S&P 500, Nasdaq-100, Europa, China und Hongkong.' : 'Noch kein Platz. Das Ranking braucht gut ein Jahr Kursverlauf. Neu beobachtete Aktien bekommen ihren Platz mit dem nächsten Kurslauf.'}</p>`);
+  const pos = r.pos ? tile('Nach Stärke allein', `Platz ${nf(r.pos, 0)}`, `von ${N}, auch ohne Aufwärtstrend`) : '';
+  const tiles = `<div class="tiles" style="margin-top:12px">${tile('Stärke', `${r.rs} von 99`, '99 = die stärksten der Auswahl')}${pos}
+    ${r.rank ? tile(r.rank <= n ? 'Abstand' : 'Bis zum Kauf', r.rank <= n ? (r.rank === 1 ? 'an der Spitze' : `${r.rank - 1} vor ihr`) : `${r.rank - n} Plätze`, r.rank <= n ? '' : `fehlen bis Platz ${n}`) : tile('Aufwärtstrend', r.trend ? 'ja' : 'nein', r.p200 != null ? pctS(r.p200, 0) + ' zur 200-Tage-Linie' : '')}</div>`;
+  if (!r.member) return card('Strategie-Ranking', 'Nicht in der Auswahl', head('–', 'Kein Platz: gehört nicht zur Auswahl', '<div class="muted small">Zum Vergleich gerechnet wie die Titel der Auswahl</div>') + tiles + foot);
+  if (!r.rank) return card('Strategie-Ranking', `${T} Aktien im Aufwärtstrend`, head('–', 'Kein Platz: nicht im Aufwärtstrend', `<span class="chip bad">${held ? 'Verkaufen zum Monatsende' : 'Wird nicht gekauft'}</span>`) + tiles + foot);
+  const st = r.rank <= n ? ['good', `Top ${n}`] : r.rank <= kp ? ['blue', held ? `Platz ${n + 1} bis ${kp}: bleibt im Depot` : `Platz ${n + 1} bis ${kp}: nur halten, kein Neukauf`] : ['', `Außerhalb der Top ${kp}`];
+  return card('Strategie-Ranking', `Stand ${esc(ago(sc.updated))}`, head(`Platz ${nf(r.rank, 0)}`, `von ${T} Aktien im Aufwärtstrend`, `<span class="chip ${st[0]}">${st[1]}</span>`) + tiles + foot);
+}
 function momCard(key) {
   const k = stratKey(key), r = scrRow(k);
   const row = (ok, t, x) => `<div class="rule">${stIcon(ok ? 'ok' : 'bad')}<div><b>${t}</b>${x ? `<div class="x">${x}</div>` : ''}</div></div>`;
@@ -1278,6 +1291,7 @@ function vAsset(key) {
     <div class="chart" id="ch-asset" data-key="${esc(key)}"></div>
     <div class="tiles">${tile('1 Monat', pctS(t.perf_1m, 1), '', sign(t.perf_1m))}${tile('1 Jahr', pctS(t.perf_1y, 1), '', sign(t.perf_1y))}
     ${tile('52-Wochen-Spanne', t.low52 ? px(key, t.low52) + ' – ' + px(key, t.high52) : '–')}${tile('Abstand zum Hoch', t.from_high != null ? nf(t.from_high, 1) + ' %' : '–')}</div></section>`;
+  h += rankCard(key);
   h += ruleCard(key);
   h += momCard(key);
   h += profileCard(key);
@@ -1289,11 +1303,6 @@ function vAsset(key) {
   h += fitCard(key, v, ai);
   if (p) h += card('Deine Position', '', `<div class="tiles" style="margin:0">${tile('Wert', eur(p.value), nf(p.weight, 1) + ' % vom Depot')}${tile('Gewinn', eurS(p.pnl), pctS(p.pnlPct), sign(p.pnl))}
     ${tile('Stück', nf(p.qty, p.qty % 1 ? 4 : 0), 'Einstand ' + eur(p.cost / p.qty) + ' je Stück')}${tile('Heute', eurS(p.dayEur), '', sign(p.dayEur))}</div>`);
-  if ((d.levels || []).length || (ai && (ai.buy_zones || []).length)) h += card('Nachkauf-Zonen', 'Kurse, an denen ein Nachkauf naheliegt',
-    `<div class="rows">${(d.levels || []).map(l => `<div class="row"><div class="l"><div class="t num">${px(key, l.price)}<span>${nf(l.dist_pct, 1)} %</span></div><div class="m">${esc(l.label)}</div></div>
-      <div class="r"><button class="btn sm ghost" data-act="levelalert" data-key="${esc(key)}" data-v="${l.price}">Alert setzen</button></div></div>`).join('')}
-    ${((ai || {}).buy_zones || []).filter(z => z.price > 0).map(z => `<div class="row"><div class="l"><div class="t num">${px(key, z.price)}<span>Claude</span></div><div class="x">${esc(z.reason)}</div></div>
-      <div class="r"><button class="btn sm ghost" data-act="levelalert" data-key="${esc(key)}" data-v="${+z.price}">Alert setzen</button></div></div>`).join('')}</div>`);
   if (kind === 'crypto' && a.flow) h += card('Spot oder Futures?', '', flowBlock(key), seg('flowwin', ['4 Std.', '24 Std.'], S.flowWin === '4' ? '4 Std.' : '24 Std.'));
   const oc = d.onchain;
   if (kind === 'crypto' && oc) { const usd = v => v == null ? '–' : big(v) + ' $', x = v => v == null ? '–' : v > 999 ? 'über 999-fach' : nf(v, v < 10 ? 1 : 0) + '-fach';
@@ -1374,7 +1383,7 @@ function vSettings() {
     <p class="hint">In der ntfy-App auf „Thema abonnieren“ tippen und genau diesen Namen eintragen. Wer den Namen kennt, kann die Alerts mitlesen: also zufällig wählen und nicht weitergeben.</p>
     <div class="btnrow"><button class="btn" type="submit">Speichern</button><button class="btn ghost" type="button" data-act="gentopic">Zufälligen Namen erzeugen</button><button class="btn ghost" type="button" data-act="testpush">Test senden</button></div></form>`)
   + card('Starke Bewegungen', 'Meldung aufs Handy mit Einordnung der Bewertung', `<form id="f-moves"><div class="f2"><div class="f"><label>Aktien ab ± %</label><input name="stock" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(s.move_stock ?? 5)}"></div><div class="f"><label>Krypto ab ± %</label><input name="crypto" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(s.move_crypto ?? 8)}"></div></div>
-    <p class="hint">Bewegt sich ein Titel aus Depot oder Watchlist an einem Tag stärker, kommt eine Meldung, und bei jeder weiteren vollen Stufe (etwa 10 % und 15 %) noch eine: ob er nach Faustregel unter- oder überbewertet ist und wo die nächste Nachkauf-Zone liegt. 0 schaltet die Meldung aus. Keine Anlageberatung.</p>
+    <p class="hint">Bewegt sich ein Titel aus Depot oder Watchlist an einem Tag stärker, kommt eine Meldung, und bei jeder weiteren vollen Stufe (etwa 10 % und 15 %) noch eine: ob er nach Faustregel unter- oder überbewertet ist. 0 schaltet die Meldung aus. Keine Anlageberatung.</p>
     <div class="btnrow"><button class="btn" type="submit">Speichern</button></div></form>`)
   + card('Daten', '', `<div class="rows"><div class="row"><div class="l"><div class="t" style="font-size:15px">Kurse</div><div class="m">${esc(ago(S.market.updated))}</div></div></div>
     <div class="row"><div class="l"><div class="t" style="font-size:15px">Kennzahlen und Verläufe</div><div class="m">${esc(ago(S.daily.updated))}</div></div></div>
@@ -1449,7 +1458,6 @@ document.addEventListener('click', async ev => {
   else if (act === 'watchkey') { const [k, s] = key.split(':'); S.pf.watchlist.push({id: uid(), kind: k, symbol: s, name: nameOf(key)}); await savePf('Auf der Watchlist'); vAsset(key); }
   else if (act === 'unwatch') { S.pf.watchlist = S.pf.watchlist.filter(w => keyOf(w.kind, w.symbol) !== key); closeSheet(); await savePf('Entfernt'); }
   else if (act === 'addalert') formAlert(key);
-  else if (act === 'levelalert') { const x = toShow(key, parseFloat(v)); formAlert(key, isNaN(x) ? v : +x.toFixed(x < 1 ? 4 : 2)); }
   else if (act === 'delalert') { if (confirm('Diesen Alert löschen?')) { S.pf.alerts = S.pf.alerts.filter(a => a.id !== id); await savePf('Alert gelöscht'); } }
   else if (act === 'rearm') { const a = S.pf.alerts.find(x => x.id === id); if (a) { a.id = uid(); await savePf('Alert ist wieder aktiv'); } }
   else if (act === 'gentopic') { const a = new Uint8Array(12); crypto.getRandomValues(a); document.querySelector('#f-ntfy [name=topic]').value = 'depot-' + [...a].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 20); }

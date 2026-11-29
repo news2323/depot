@@ -10,7 +10,7 @@ python3 server.py
 
 Dann <http://localhost:8765> im Browser öffnen. Käufe eintragen, fertig. Deine Daten liegen in `data/portfolio.json`.
 Der Knopf oben rechts (Pfeile) holt neue Kurse. „Alles neu laden und berechnen“ in den Einstellungen holt auch
-Kursverläufe, Kennzahlen, Dividenden und Nachkauf-Zonen.
+Kursverläufe, Kennzahlen und Dividenden.
 
 ## Cloud-Betrieb mit Handy-App und Alerts (einmalig etwa 20 Minuten)
 
@@ -70,8 +70,7 @@ Der Kanalname ist das Passwort. Die Alert-Texte (z. B. „NVDA unter 120 $“) l
 ## Meldung bei starken Bewegungen
 
 Bewegt sich ein Titel aus Depot oder Watchlist an einem Tag um mehr als 5 % (Aktien) oder 8 % (Krypto), kommt einmal
-pro Tag und Richtung ein Push: wie der Titel nach Faustregel bewertet ist, was die Bewegung dafür bedeutet und wo die
-nächste Nachkauf-Zone liegt. Die Schwellen stehen in den Einstellungen (Zahnrad), 0 schaltet die Meldung aus.
+pro Tag und Richtung ein Push: wie der Titel nach Faustregel bewertet ist, und was die Bewegung dafür bedeutet. Die Schwellen stehen in den Einstellungen (Zahnrad), 0 schaltet die Meldung aus.
 
 ## Was wann läuft
 
@@ -79,7 +78,7 @@ nächste Nachkauf-Zone liegt. Die Schwellen stehen in den Einstellungen (Zahnrad
 |---|---|---|
 | Kurse und Alerts | durchgehend alle 5 Minuten (GitHub startet die Läufe unregelmäßig, jeder prüft deshalb 50 Minuten lang) | Kurse, Krypto-Flows, Alerts |
 | Kurse beim Öffnen | wenn du die App öffnest und die Kurse älter als 3 Minuten sind | wie oben; die Seite lädt nach etwa einer Minute selbst neu |
-| Tagesanalyse | täglich 5:30 bzw. 6:30 Uhr | Verläufe, Kennzahlen, Dividenden, Nachkauf-Zonen, KI-Recherche, Kalender |
+| Tagesanalyse | täglich 5:30 bzw. 6:30 Uhr | Verläufe, Kennzahlen, Dividenden, KI-Recherche, Kalender |
 
 GitHub schaltet zeitgesteuerte Abläufe ab, wenn im Repo 60 Tage nichts geändert wurde. Dann unter Actions wieder einschalten.
 

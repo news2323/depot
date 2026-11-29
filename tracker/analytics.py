@@ -1,4 +1,4 @@
-"""Kennzahlen aus Kursverläufen: Trend, Nachkauf-Zonen, Dividenden und eine regelbasierte Bewertung.
+"""Kennzahlen aus Kursverläufen: Trend, Dividenden und eine regelbasierte Bewertung.
 
 Die Bewertung ist eine nachvollziehbare Faustregel aus öffentlichen Kennzahlen, keine Anlageberatung.
 """
@@ -103,47 +103,6 @@ def momentum(closes, bench=None, crypto=False):
     return {"state": state, "since": since, "met": sum(chk.values()), "checks": chk,
             "ma50": r((p / s50 - 1) * 100), "ma200": r((p / s200 - 1) * 100), "from_high": r((p / hi - 1) * 100),
             "rel6": r(rel), "r6": r(r6), "bench": bool(bench)}
-
-
-def swing_lows(days, closes, lookback=420, w=10):
-    """Markante Tiefs der letzten Monate, nahe beieinander liegende zusammengefasst."""
-    start = max(w, len(closes) - lookback)
-    lows = []
-    for i in range(start, len(closes) - w):
-        if closes[i] == min(closes[i - w:i + w + 1]):
-            lows.append((closes[i], days[i]))
-    lows.sort()
-    merged = []
-    for v, d in lows:
-        if merged and v <= merged[-1][0] * 1.03:
-            continue
-        merged.append((v, d))
-    return merged
-
-
-def buy_levels(price, tech, lows):
-    """Bis zu drei Zonen unter dem aktuellen Kurs, an denen Nachkäufe technisch naheliegen."""
-    if not tech or not price:
-        return []
-    cand = []
-    if tech.get("sma50"):
-        cand.append((tech["sma50"], "50-Tage-Linie"))
-    if tech.get("sma200"):
-        cand.append((tech["sma200"], "200-Tage-Linie"))
-    for v, d in lows:
-        dt = datetime.date.fromisoformat(day_to_iso(d))
-        cand.append((v, "Unterstützung, Tief vom %02d.%02d.%d" % (dt.day, dt.month, dt.year)))
-    if tech.get("low52"):
-        cand.append((tech["low52"], "52-Wochen-Tief"))
-    cand = sorted((c for c in cand if c[0] < price * 0.985), reverse=True)
-    out = []
-    for v, label in cand:
-        if out and v > out[-1]["price"] * 0.96:
-            continue
-        out.append({"price": round(v, 6 if v < 1 else 2), "label": label, "dist_pct": round((v / price - 1) * 100, 1)})
-        if len(out) == 3:
-            break
-    return out
 
 
 def dividend_info(divs, price, fund=None):
