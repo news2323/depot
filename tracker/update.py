@@ -23,7 +23,8 @@ def strategy_assets(store):
     ib = doc.get("ideal") or {}
     keys = list(doc.get("top") or []) + [x.get("key") for x in ib.get("items") or []] + [x.get("key") for x in ib.get("model") or []]
     kd = store.get("ki.json") or {}      # KI-Strategie: Ideal-Depot und Papierdepot (Jakobs Wunsch vom 30.11.2026)
-    keys += [x.get("key") for x in (kd.get("ideal") or {}).get("items") or []] + [x.get("key") for x in (kd.get("paper") or {}).get("items") or []]
+    keys += [x.get("key") for x in (kd.get("ideal") or {}).get("items") or []] + [x.get("key") for x in (kd.get("paper") or {}).get("items") or []] \
+        + [x.get("key") for x in ((kd.get("depot") or {}).get("ideal") or {}).get("items") or []]
     return {k: {"kind": "stock", "symbol": k.split(":", 1)[1], "name": ""} for k in keys if k and k.startswith("stock:")}
 
 

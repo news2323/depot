@@ -790,7 +790,7 @@ function markets() {
    Titel im Aufwärtstrend (Kurs über der 200-Tage-Linie, 50-Tage-Linie darüber); zum Monatsende 5 Titel (gehalten bis Rang 7, freie Plätze an die stärksten), neue Titel
    mit gleichem Betrag, danach laufen Gewinner weiter (keine regelmäßige Gleichgewichtung); Obergrenze je Titel zum
    Monatsende (Frage maxpos, Standard 30 %); kein Stopp (Jakobs Wunsch vom 27.11.2026), wahlweise 25 % ab Hoch seit Kauf. Rangfolge und Ideal-Depot (Modell) rechnet tracker/screen.py (screen.json, alle 15 Minuten
-   mit aktuellen Kursen). Hier nur Beträge, das Wort je Titel und die Prüfungen für das Depot Jakob; gleiche Regeln in
+   mit aktuellen Kursen). Hier nur Beträge, das Wort je Titel und die Prüfungen für das Depot Momentum; gleiche Regeln in
    tracker/screen.py (rule_words): beide Stellen ändern. Keine Anlageberatung. */
 const RULE_V = 'wm5';
 const STOP_PCT = 25;
@@ -803,7 +803,7 @@ const QUESTIONS = [
   {id: 'stop', q: 'Verkaufen, wenn ein Titel 25 % unter sein Hoch seit dem Kauf fällt?', why: 'Backtest über 10 Jahre: ohne Stopp 40,1 % pro Jahr und −55 % größter Rückgang, mit Stopp 37,0 % und −49 %.', o: [['none', 'Nein, ohne Stopp'], ['t25', 'Ja, mit Stopp']]},
   {id: 'positions', core: 1, q: 'Wie viele Aktien willst du halten?', why: 'Backtest ohne Stopp, höchstens 30 % je Titel, gehalten bis 2 Ränge dahinter: 4 Titel 37,4 % (je nach Stichtag bis −67 %), 5 Titel 40,1 %, 6 Titel 38,3 %, 7 Titel 34,8 %, 8 Titel 32,4 % pro Jahr. Weniger Titel heißt größere Einzelpositionen.', o: [[4, '4'], [5, '5'], [6, '6'], [7, '7'], [8, '8']]},
   {id: 'min_pos', core: 1, q: 'Wie groß soll eine Position mindestens sein?', o: [[250, '250 €'], [500, '500 €'], [1000, '1.000 €']]},
-  {id: 'capital', q: 'Mit wie viel startest du das Depot Jakob?', why: 'Grundlage für die Beträge im Ideal-Depot, bis das Depot größer ist.', o: [[2500, '2.500 €'], [5000, '5.000 €'], [10000, '10.000 €'], [20000, '20.000 €']]},
+  {id: 'capital', q: 'Mit wie viel startest du das Depot Momentum?', why: 'Grundlage für die Beträge im Ideal-Depot, bis das Depot größer ist.', o: [[2500, '2.500 €'], [5000, '5.000 €'], [10000, '10.000 €'], [20000, '20.000 €']]},
   {id: 'monthly', q: 'Wie viel legst du jeden Monat neu an?', o: [[0, 'Nichts'], [250, '250 €'], [500, '500 €'], [1000, '1.000 €'], [2000, '2.000 €']]},
   {id: 'rate', q: 'Wohin soll die Monatsrate gehen?', o: [['gap', 'Was am meisten fehlt'], ['split', 'Gleich auf alle']]},
   {id: 'on_loss', core: 1, q: 'Was tust du bei starken Verlusten?', o: [['buy', 'Nachkaufen, wenn die These hält'], ['hold', 'Halten'], ['sell', 'Verkaufen']]},
@@ -831,7 +831,8 @@ const FEAR = 25;
 function calcFor(dep) { const sd = S.dep, sc = S.calc; S.dep = dep; S.calc = null; const r = calc(); S.dep = sd; S.calc = sc; return r; }
 // Strategie nur für das Teildepot Jakob (Jakobs Wunsch vom 22.11.2026): Ideal-Depot, Wort je Titel, Monatsrate, Regel-Check.
 // Hauptdepot und Fenja bleiben außen vor. Zwischenergebnisse gelten für eine Darstellung (render setzt sie zurück).
-const STRAT_DEP = 'jakob';
+const STRAT_DEP = 'momentum';   // seit 30.11.2026 (vorher Depot Jakob, das jetzt der KI-Strategie folgt: KI_DEP)
+const KI_DEP = 'jakob';
 function jakobBook() {
   if (!S._jb) S._jb = depots().some(d => d.id === STRAT_DEP) ? calcFor(STRAT_DEP) : {held: [], value: 0};
   return S._jb;
@@ -866,7 +867,7 @@ function jakobSince() {
   }
   return S._since;
 }
-// Nachlauf-Stopp für eine Position im Depot Jakob: Hoch der Schlusskurse seit dem Kauf (und der aktuelle Kurs) gegen jetzt.
+// Nachlauf-Stopp für eine Position im Depot Momentum: Hoch der Schlusskurse seit dem Kauf (und der aktuelle Kurs) gegen jetzt.
 // Gerechnet mit dem gehaltenen Wertpapier selbst (bei einem Hinterlegungsschein dessen Kurs).
 function stopOf(key) {
   const h0 = jakobHeld()[key], since = jakobSince()[key];
@@ -880,7 +881,7 @@ function stopOf(key) {
   return {hi, dd, stop, hit: stop != null && dd <= -stop, near: stop != null && dd <= -(stop - 5)};
 }
 const isStockOnly = key => !isCoin(key) && !isFund(key) && !isCommodity(key) || !!(scrRow(key) || {}).market;
-// Ideal-Depot Jakob: die n stärksten Titel im Aufwärtstrend (screen.json → ranked), gleich gewichtet. n nach deiner Zahl der
+// Ideal-Depot Momentum: die n stärksten Titel im Aufwärtstrend (screen.json → ranked), gleich gewichtet. n nach deiner Zahl der
 // Positionen, höchstens Betrag ÷ Mindestgröße; Aktienanteil nach deiner Grenze für Rückgänge. Hinterlegungsscheine zählen als
 // ihre Aktie. Das Modell (screen.json → ideal.model) läuft daneben nach der Regel weiter und zeigt Stopps und Verlauf.
 const SHARE_BY_DD = {15: 30, 25: 50, 35: 75, 50: 100};
@@ -891,14 +892,14 @@ function nSlots() {
   const [lo, hi] = String(v || '6-8').split('-').map(Number), h = hi || lo;
   return h >= 6 ? Math.min(Math.max(6, lo), h) : h;
 }
-// Teil über der Obergrenze (in Euro) für einen Titel im Depot Jakob; Grundlage ist der Betrag des Ideal-Depots
+// Teil über der Obergrenze (in Euro) für einen Titel im Depot Momentum; Grundlage ist der Betrag des Ideal-Depots
 const overCap = (v, ib) => capPct() ? Math.max(0, v - capPct() / 100 * ib.base) : 0;
 function idealBook() {
   if (S._ideal !== undefined) return S._ideal;
   const sc = S.screen;
   if (!sc || sc.rule !== RULE_V || !prof().answers) return (S._ideal = null);
   const N = nSlots(), minp = +ansOf('min_pos') || 500, share = (SHARE_BY_DD[+ansOf('max_dd') || 35] || 75) / 100;
-  const jb = jakobBook(), base = Math.max(+ansOf('capital') || 5000, jb.value || 0);   // Startbetrag, bis das Depot Jakob größer ist
+  const jb = jakobBook(), base = Math.max(+ansOf('capital') || 5000, jb.value || 0);   // Startbetrag, bis das Depot Momentum größer ist
   const n = Math.max(1, Math.min(N, Math.floor(base * share / minp)));
   const model = sc.ideal || {}, stopped = new Set((model.stopped || []).map(e => 'stock:' + e.sym)), inModel = new Set((model.model || []).map(x => x.key));
   // Ziel: gehaltene Titel bleiben bis Rang n + 2, die freien Plätze bekommen die stärksten (wie screen.build target)
@@ -908,7 +909,7 @@ function idealBook() {
   const items = keys.map(key => ({key, rank: (scrRow(key) || {}).rank, w, eur: base * w, stopped: stopped.has(key), inModel: inModel.has(key), kept: kept.includes(key)}));
   return (S._ideal = {n, N, keep, share, base, items, reserve: 1 - w * items.length, minp, model, breadth: sc.breadth || {}});
 }
-// „Deine Regel“: ein Wort je Aktie für das Depot Jakob. Keine Empfehlung, nur deine Regeln (gleich in tracker/screen.py rule_words).
+// „Deine Regel“: ein Wort je Aktie für das Depot Momentum. Keine Empfehlung, nur deine Regeln (gleich in tracker/screen.py rule_words).
 const RULE_CLS = {Kaufen: 'good', Nachkaufen: 'teal', Halten: 'blue', Verkaufen: 'bad', Warten: ''};
 const RULE_ORDER = {Verkaufen: 0, Kaufen: 1, Nachkaufen: 2, Halten: 3, Warten: 4};
 function monthEnd() { const d = new Date(); d.setMonth(d.getMonth() + 1, 0); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() - 1); return d; }
@@ -940,7 +941,7 @@ function ruleOf(key) {
   return (S._rules[key] = null);
 }
 // Monatsrate (Fragen monthly, rate, min_pos): Aktienanteil des Ideal-Depots in die Titel, die am weitesten unter ihrem Ziel
-// liegen (bei „Gleich auf alle“ auf alle), der Rest bleibt Reserve. Ziel und Bestand nur im Depot Jakob.
+// liegen (bei „Gleich auf alle“ auf alle), der Rest bleibt Reserve. Ziel und Bestand nur im Depot Momentum.
 function monthlyRate() {
   const m = +ansOf('monthly') || 0, ib = idealBook();
   if (!m || !ib) return null;
@@ -971,7 +972,7 @@ function basketDD(items, years = 5) {
   const hi = Math.max(...ser.map(s => s[1]));
   return {dd: best.dd, peak: best.peak, trough: best.trough, fromHigh: (ser[ser.length - 1][1] / hi - 1) * 100, years: Math.round((end - start) / 365 * 10) / 10, n: xs.length, of: items.length};
 }
-// Positionen für den Regel-Check: Ideal-Depot oder Depot Jakob heute; ETFs und Krypto nur, wenn sie laut Antwort dazugehören
+// Positionen für den Regel-Check: Ideal-Depot oder Depot Momentum heute; ETFs und Krypto nur, wenn sie laut Antwort dazugehören
 function strategyBook(mode) {
   const out = {};
   const add = (key, v) => { if (!v) return; out[key] = (out[key] || 0) + v; };
@@ -1048,7 +1049,7 @@ function playbook(rc) {
 }
 function strategySummary() {
   const a = id => ansOf(id), L = id => ansLabel(id), ib = idealBook() || {n: 7};
-  const s = [`Depot Jakob: Wachstums-Momentum mit Bausteinen aus deiner Quality-Growth-Vorlage, ${ib.n} Aktien ab ${eur(+a('min_pos') || 500, 0)}.`,
+  const s = [`Depot Momentum: Wachstums-Momentum mit Bausteinen aus deiner Quality-Growth-Vorlage, ${ib.n} Aktien ab ${eur(+a('min_pos') || 500, 0)}.`,
     `Zum Monatsende gekauft werden die ${ib.n} stärksten Aktien aus S&P 500, Nasdaq-100, Europa, China und Hongkong (dazu TSMC, SK Hynix und Länder-ETFs der Schwellenländer), die im Aufwärtstrend sind, jede mit gleichem Betrag; danach laufen Gewinner weiter${capPct() ? `, höchstens ${capPct()} % je Titel` : ''}. ${stopPct() ? `Fällt ein Titel ${stopPct()} % unter sein Hoch seit dem Kauf, wird er sofort verkauft.` : 'Ohne Stopp.'} Horizont ${{lt2: 'unter 2 Jahren', '2to5': '2 bis 5 Jahre', gt5: 'über 5 Jahre'}[a('horizon') || 'lt2']}, Rückgang bis −${+a('max_dd') || 35} % tragbar.${+a('monthly') ? ` Jeden Monat ${eur(+a('monthly'), 0)} neu, ${a('rate') === 'split' ? 'gleich auf alle' : 'dorthin, wo am meisten fehlt'}.` : ''}`,
     'Relative Stärke wie bei IBD: Rendite der letzten 3 Monate zählt 40 %, der letzten 6, 9 und 12 Monate je 20 %. Aufwärtstrend wie bei Minervini: Kurs über der 200-Tage-Linie, die 50-Tage-Linie darüber.'];
   const t = [];

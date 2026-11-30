@@ -489,6 +489,41 @@ def paper(prev, rows, ib, fx, today):
     return p, trades
 
 
+DEP = "jakob"     # Depot Jakob folgt der KI-Strategie (Jakobs Wunsch vom 30.11.2026), Wachstums-Momentum hat ein eigenes Depot
+
+
+def held_dep(pf, fx):
+    """Gehaltene Titel im Depot Jakob mit Einstand in Euro (Durchschnitt, zum heutigen Wechselkurs). Eine Buchung mit `alias`
+    zählt als die Aktie mit diesem Kürzel (wie screen._held)."""
+    qty, cost = {}, {}
+    txs = sorted((t for t in pf.get("transactions") or [] if (t.get("depot") or "main") == DEP), key=lambda t: str(t.get("date") or ""))
+    for t in txs:
+        if t.get("type") not in ("buy", "sell"):
+            continue
+        k = asset_key(t.get("kind"), str(t.get("alias") or t.get("symbol") or "").upper())
+        try:
+            q, px = float(t.get("qty") or 0), float(t.get("price") or 0)
+        except (TypeError, ValueError):
+            continue
+        if t["type"] == "buy":
+            qty[k] = qty.get(k, 0) + q
+            cost[k] = cost.get(k, 0) + q * px / (fx.get(t.get("currency") or "EUR") or 1.0)
+        elif qty.get(k, 0) > 1e-9:
+            cost[k] -= cost[k] / qty[k] * min(q, qty[k])
+            qty[k] -= min(q, qty[k])
+    return {k: cost[k] for k in qty if qty[k] > 1e-9}
+
+
+def depot_plan(rows, pf, ans, semis, fg, fx, prev):
+    """Depot Jakob nach der KI-Strategie: gehaltene Titel haben Vorrang (wie in der Regel), Betrag = Einstand des Depots.
+    None ohne Bestand."""
+    hd = held_dep(pf, fx)
+    if not hd:
+        return None
+    ib = ideal(rows, set(hd), dict(ans, capital=max(1.0, sum(hd.values()))), semis, fg, (prev.get("ideal") or {}).get("items"))
+    return {"id": DEP, "ideal": ib, "rules": rule_words(rows, set(hd), ans, ib), "held": sorted(hd)}
+
+
 def build(store, pf, out, extra, push, sp, fg=None, semis=None, mfg=None, sectors=None, fx=None, today=None):
     """ki.json schreiben. out = Tagesdaten der verfolgten Titel (daily.json), extra = fetch, sp = Tageskurse des S&P 500,
     fg = Angst und Gier heute, semis = semis_stats, sectors = sector_strength (sonst vom letzten Lauf), fx = Einheiten je Euro."""
@@ -523,11 +558,18 @@ def build(store, pf, out, extra, push, sp, fg=None, semis=None, mfg=None, sector
     pap, trades = paper(pp, rows, ib, fx, today)
     held = {x["key"] for x in pap["items"]}
     words = rule_words(rows, held, ans, ib)
+    dep = depot_plan(rows, pf, ans, semis, fg, fx, prev.get("depot") or {})
     doc = {"updated": now_iso(), "start": pap["start"], "list": rows, "semis": semis, "ideal": ib, "rules": words, "paper": pap,
-           "fg": {k: v for k, v in (fg or {}).items() if v is not None}, "sectors": {"min": SECTOR_MIN, "list": sectors}}
+           "fg": {k: v for k, v in (fg or {}).items() if v is not None}, "sectors": {"min": SECTOR_MIN, "list": sectors}, "depot": dep}
     store.put("ki.json", doc)
+    names = {r["key"]: SHORT.get(r["symbol"]) or short_name(r["name"]) or r["symbol"] for r in rows}
+    old = (prev.get("depot") or {}).get("rules")
+    if dep and old is not None:      # Depot Jakob: Wort springt auf Kaufen oder Verkaufen (zum Monatsende)
+        for k, w in dep["rules"].items():
+            if w in ("Kaufen", "Verkaufen") and old.get(k) != w:
+                push(pf, "KI-Strategie: %s" % names.get(k, k.split(":", 1)[-1]),
+                     "Depot Jakob: %s zum Monatsende nach der KI-Strategie.\nKeine Anlageberatung." % w)
     if trades and pp:          # Umschichtung zum Monatsende (nicht beim Start)
-        names = {r["key"]: SHORT.get(r["symbol"]) or short_name(r["name"]) or r["symbol"] for r in rows}
         nm = lambda act: ", ".join(names.get(t["key"], t["key"].split(":", 1)[1]) for t in trades if t["act"] == act)
         body = "Ideal-Depot umgeschichtet und gleich gewichtet." + (" Verkauft: %s." % nm("Verkauf") if nm("Verkauf") else "") \
             + (" Gekauft: %s." % nm("Kauf") if nm("Kauf") else "")

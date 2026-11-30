@@ -20,7 +20,7 @@ Stopp (27.11.2026 abends, Jakobs Wunsch): keine regelmäßige Gleichgewichtung, 
 
 Das Ideal-Depot ist ein Modell, das Tag für Tag nach dieser Regel weiterläuft: Käufe zum Monatsende, Stopps an jedem Tag,
 Wert in `track`. Beim ersten Lauf wird es mit den Kursen der letzten Monate nachgerechnet. Die Wörter je Titel für das
-Depot Jakob (Kaufen, Halten, Verkaufen, Warten) rechnet web/app.js mit Beträgen nach (idealBook, ruleOf): beide Stellen ändern.
+Depot Momentum (Kaufen, Halten, Verkaufen, Warten) rechnet web/app.js mit Beträgen nach (idealBook, ruleOf): beide Stellen ändern.
 
 Faustregel, keine Anlageberatung. Im öffentlichen Protokoll stehen keine Ticker, nur Zahlen.
 """
@@ -43,7 +43,8 @@ RS_W = ((63, 0.4), (126, 0.2), (189, 0.2), (252, 0.2))   # relative Stärke wie 
 MIN_BARS = 274           # 12 Monate Rendite plus Puffer (wie im Backtest)
 KEEP_DAYS = 520          # so viele Handelstage hebt screen_base.json auf (gut 2 Jahre)
 CAL = "SPY"              # Kalender und Vergleich (S&P 500 mit Dividenden)
-STRAT_DEP = "jakob"      # Strategie nur für das Teildepot Jakob (Jakobs Wunsch vom 22.11.2026), nicht Hauptdepot oder Fenja
+STRAT_DEP = "momentum"   # Strategie nur für das Teildepot Momentum (Jakobs Wunsch vom 30.11.2026; bis dahin Depot Momentum, das jetzt der
+                         # KI-Strategie folgt, ki.DEP), nicht Hauptdepot oder Fenja
 
 # Wachstumsmärkte: Länder-ETFs der Schwellenländer (wie im Backtest; dort selten gewählt, aber immer zugelassen)
 MARKETS = {"EEM": "Schwellenländer", "INDA": "Indien", "EWT": "Taiwan", "EWY": "Südkorea", "MCHI": "China", "KWEB": "China Internet",
@@ -464,14 +465,14 @@ def advance(state, cal, px, uni, n, stop, today=None, cap=None):
     return st
 
 
-# ----------------------------------------------------------------- Depot Jakob
+# ----------------------------------------------------------------- Depot Momentum
 def alias_sources(pf):
     """Titel, die per `alias` als eine andere Aktie zählen (z. B. Hinterlegungsschein): nie eigene Kandidaten."""
     return {asset_key(t.get("kind"), str(t.get("symbol") or "").upper()) for t in pf.get("transactions") or [] if t.get("alias")}
 
 
 def _held(pf):
-    """Gehaltene Titel im Depot Jakob mit dem Tag, an dem die heutige Position begann (für den Stopp ab Hoch seit Kauf).
+    """Gehaltene Titel im Depot Momentum mit dem Tag, an dem die heutige Position begann (für den Stopp ab Hoch seit Kauf).
     Eine Buchung mit `alias` (z. B. Hinterlegungsschein) zählt als die Aktie mit diesem Kürzel (Jakobs Wunsch vom
     24.11.2026; gleiche Regel in web/app.js stratKey)."""
     qty, since = {}, {}
@@ -524,10 +525,10 @@ def last_weekday_of_month(d):
 
 
 def rule_words(rows, held, top, stopped):
-    """Wort je Aktie für das Depot Jakob, ohne Beträge (gleiche Rechnung wie ruleOf in web/app.js): Verkaufen sofort beim
+    """Wort je Aktie für das Depot Momentum, ohne Beträge (gleiche Rechnung wie ruleOf in web/app.js): Verkaufen sofort beim
     Stopp; zum Monatsende, wenn ein Titel nicht mehr zu den stärksten im Aufwärtstrend gehört (bis Rang n + 2); Halten,
     solange er dazugehört; Kaufen zum Monatsende, was dazukommt (auch ein Titel, den der Stopp im Ideal-Depot in diesem
-    Monat verkauft hat). top = Ziel für das Depot Jakob (target in build)."""
+    Monat verkauft hat). top = Ziel für das Depot Momentum (target in build)."""
     out = {}
     for k in set(held) | set(top):
         r = rows.get(k)
@@ -578,7 +579,7 @@ def events(prev, words, names, st, first, today):
         parts = ["%s: %s" % (w, nm(by(w))) for w in ("Verkaufen", "Kaufen", "Halten") if by(w)]
         head = "Regel angepasst: 5 Titel, gehalten bis Rang 7; TSMC und SK Hynix gehören zur Auswahl" if str((prev or {}).get("rule") or "").startswith("wm") \
             else "Wachstums-Momentum ersetzt deine bisherigen Regeln"
-        out.append({"day": today.isoformat(), "type": "neu", "key": "depot:jakob", "symbol": "Depot Jakob", "important": True,
+        out.append({"day": today.isoformat(), "type": "neu", "key": "depot:" + STRAT_DEP, "symbol": "Depot Momentum", "important": True,
                     "text": "%s. Zum Monatsende (%s): %s" % (head, me_txt, "; ".join(parts) if parts else "nichts zu tun")})
         return out                            # Regelwechsel: immer melden, auch wenn es diese Woche schon einen gab
     for k, (w, why) in words.items():
@@ -601,7 +602,7 @@ def events(prev, words, names, st, first, today):
                 (1 - e["px"] / e["hi"]) * 100), k in words)
     if today == me:
         parts = ["%s: %s" % (w, nm(by(w))) for w in ("Verkaufen", "Kaufen") if by(w)]
-        add("depot:jakob", "Depot Jakob", "monat", "Monatsende: " + ("; ".join(parts) if parts else "nichts zu tun, alles halten"))
+        add("depot:" + STRAT_DEP, "Depot Momentum", "monat", "Monatsende: " + ("; ".join(parts) if parts else "nichts zu tun, alles halten"))
     return out
 
 
@@ -642,7 +643,7 @@ def extra_hist(pf, assets, members):
 
 
 def watch_syms(prev, pf, members, extra=40):
-    """Titel, die der Kurslauf mit aktuellen Kursen neu rechnet: die stärksten vom letzten Lauf, Ideal-Depot, Depot Jakob und
+    """Titel, die der Kurslauf mit aktuellen Kursen neu rechnet: die stärksten vom letzten Lauf, Ideal-Depot, Depot Momentum und
     Watchlist (soweit in der Auswahl). Die übrigen behalten den letzten Schlusskurs."""
     prev = prev or {}
     uni = set(members) | set(MARKETS)
@@ -738,7 +739,7 @@ def build(store, pf, base, push, fg=None, mfg=None, extra=None, live=None, today
             r["since"] = held[key]
         rows[key] = r
     stopped = {asset_key("stock", e["sym"]) for e in st["stopped"]}
-    # Ziel für das Depot Jakob: gehaltene Titel bis Rang n + 2 bleiben, die freien Plätze bekommen die stärksten
+    # Ziel für das Depot Momentum: gehaltene Titel bis Rang n + 2 bleiben, die freien Plätze bekommen die stärksten
     kept = [k for k in held if rank.get(k.split(":", 1)[1], 999) <= n + KEEP_EXTRA and (rows.get(k) or {}).get("member")]
     target = kept + [k for k in (asset_key("stock", s) for s in R) if k not in kept][:max(0, n - len(kept))]
     words = rule_words(rows, held, target, stopped)
