@@ -1118,6 +1118,17 @@ function kiBook() {
   const base = p.base || PAPER_BASE, value = p.cash + items.reduce((s, x) => s + x.value, 0);
   return {items, value, cash: p.cash, base, start: p.start || PAPER_START, hist: p.hist || [], trades: p.trades || [], chg: (value / base - 1) * 100};
 }
+// Depot Jakob nach der KI-Strategie (Jakobs Wunsch vom 30.11.2026): echter Bestand, Startbetrag 5.000 € (KI_ANS capital in
+// tracker/ki.py), der Rest bis dahin ist noch frei. null ohne Bestand.
+const KI_CAP = 5000;
+function kiDepBook() {
+  if (S._kd !== undefined) return S._kd;
+  if (!depots().some(x => x.id === KI_DEP)) return (S._kd = null);
+  const jb = calcFor(KI_DEP), held = jb.held.filter(p => p.value > 0);
+  if (!held.length) return (S._kd = null);
+  const cap = Math.max(KI_CAP, jb.cost);
+  return (S._kd = {jb, held, cap, cash: Math.max(0, cap - jb.cost), value: jb.value, cost: jb.cost, pnl: jb.value - jb.cost, pnlPct: jb.cost ? (jb.value / jb.cost - 1) * 100 : 0});
+}
 function momBook() {
   const ib = (S.screen || {}).ideal;
   if (!ib || !(ib.track || []).length) return null;

@@ -515,12 +515,12 @@ def held_dep(pf, fx):
 
 
 def depot_plan(rows, pf, ans, semis, fg, fx, prev):
-    """Depot Jakob nach der KI-Strategie: gehaltene Titel haben Vorrang (wie in der Regel), Betrag = Einstand des Depots.
-    None ohne Bestand."""
+    """Depot Jakob nach der KI-Strategie: gehaltene Titel haben Vorrang (wie in der Regel), Betrag = Startbetrag 5.000 €
+    (KI_ANS capital, Jakobs Wunsch vom 30.11.2026: noch nicht alles angelegt) oder der Einstand, wenn er größer ist. None ohne Bestand."""
     hd = held_dep(pf, fx)
     if not hd:
         return None
-    ib = ideal(rows, set(hd), dict(ans, capital=max(1.0, sum(hd.values()))), semis, fg, (prev.get("ideal") or {}).get("items"))
+    ib = ideal(rows, set(hd), dict(ans, capital=max(float(ans.get("capital") or BASE_EUR), sum(hd.values()))), semis, fg, (prev.get("ideal") or {}).get("items"))
     return {"id": DEP, "ideal": ib, "rules": rule_words(rows, set(hd), ans, ib), "held": sorted(hd)}
 
 
