@@ -96,9 +96,10 @@ const emptyPf = () => ({version: 1, base_currency: 'EUR', transactions: [], watc
 async function loadAll() {
   S.loading = true; S.err = '';
   try {
-    const [pf, market, daily, analysis, digest, state, profiles, smart, screen] = await Promise.all(
-      ['portfolio.json', 'market.json', 'daily.json', 'analysis.json', 'digest.json', 'state.json', 'profiles.json', 'smart.json', 'screen.json']
-        .map(n => /^(profiles|smart|screen)\.json$/.test(n) ? store.get(n).catch(() => null) : store.get(n)));   // nur die Zusatzdateien dürfen fehlen
+    const [pf, market, daily, analysis, digest, state, profiles, smart, screen, ki] = await Promise.all(
+      ['portfolio.json', 'market.json', 'daily.json', 'analysis.json', 'digest.json', 'state.json', 'profiles.json', 'smart.json', 'screen.json', 'ki.json']
+        .map(n => /^(profiles|smart|screen|ki)\.json$/.test(n) ? store.get(n).catch(() => null) : store.get(n)));   // nur die Zusatzdateien dürfen fehlen
+    S.ki = ki || null; S.kir = Object.fromEntries(((ki || {}).list || []).map(r => [r.key, r]));
     S.profiles = profiles || {}; S.smart = smart || null;
     S.screen = screen || null; S.scr = Object.fromEntries(((screen || {}).list || []).map(r => [r.key, r]));
     S.pf = Object.assign(emptyPf(), pf || {});
@@ -209,7 +210,7 @@ const px = (key, v, day) => money(toShow(key, v, day), showCur(key));
 function ratingOf(key) { const v = D(key).valuation; return !v || v.score == null ? null : (v.rating ?? Math.max(1, Math.min(10, Math.floor(6 + 3 * v.score)))); }
 const tierOf = r => r == null ? null : r <= 2 ? 0 : r <= 4 ? 1 : r <= 6 ? 2 : r <= 8 ? 3 : 4;
 const isFund = key => !isCoin(key) && (A(key).type === 'ETF' || /\b(ETF|ETC|UCITS)\b/i.test(A(key).name || D(key).name || ''));
-const nameOf = key => A(key).name || D(key).name || ((S.scr || {})[key] || {}).name || key.split(':')[1];
+const nameOf = key => A(key).name || D(key).name || ((S.scr || {})[key] || {}).name || ((S.kir || {})[key] || {}).name || key.split(':')[1];
 /* Umgangssprachlicher Name (Jakobs Wunsch vom 19.11.2026): „Apple“ statt „Apple Inc.“ oder AAPL, Kürzel nur, wo man sie so sagt
    (AMD, SAP, UBS). Firmenzusätze werden abgeschnitten, einige Namen fest vorgegeben. ETFs nach ihrem Index bzw. Thema. */
 const SHORT = {'stock:GOOGL': 'Google', 'stock:GOOG': 'Google', 'stock:AMD': 'AMD', 'stock:MC.PA': 'LVMH', 'stock:LHA.DE': 'Lufthansa',
@@ -1096,4 +1097,34 @@ function ruleSim(key) {
     st: idx.map(i => st[i]), ex: idx.map(() => ''), held: idx.map(i => hd[i]),
     trades: trades.map(t => Object.assign(t, {k: t.i - i0, day: d[t.i], px: show(t.i, c[t.i])})),
     rule: (eq - 1) * 100, hold: (c[n - 1] / c[i0] - 1) * 100, inv: inDays / (n - i0) * 100, now: {st: st[n - 1], held, rank: (scrRow(key) || {}).rank}};
+}
+/* ---------------------------------------------------------------- Zwei Strategien (Jakobs Wunsch vom 30.11.2026)
+   Wachstums-Momentum (screen.json) und die alte KI-Strategie (tracker/ki.py → ki.json), getrennt auf zwei Seiten, je ein
+   Ideal-Depot mit 5.000 € auf Papier ab dem 30.11.2026. Momentum: Modell aus screen.json → ideal.track ab dem Start
+   hochgerechnet. KI: Papierdepot aus ki.json → paper (Stücke), mit aktuellen Kursen bewertet. */
+const PAPER_BASE = 5000, PAPER_START = '2026-11-30';
+const isoDay = iso => Math.floor(Date.parse(String(iso).slice(0, 10) + 'T00:00:00Z') / DAY);
+function liveEur(key, fallback) {
+  const a = A(key), p = a.price;
+  if (p == null || a.error) return fallback;
+  const r = fxNow(curOf(key));
+  return r ? p / r : fallback;
+}
+function kiBook() {
+  const p = (S.ki || {}).paper;
+  if (!p) return null;
+  const items = (p.items || []).map(x => { const pe = liveEur(x.key, x.p_eur); return Object.assign({}, x, {pe, value: x.units * pe, pnl: x.entry_eur ? (pe / x.entry_eur - 1) * 100 : null}); });
+  const base = p.base || PAPER_BASE, value = p.cash + items.reduce((s, x) => s + x.value, 0);
+  return {items, value, cash: p.cash, base, start: p.start || PAPER_START, hist: p.hist || [], trades: p.trades || [], chg: (value / base - 1) * 100};
+}
+function momBook() {
+  const ib = (S.screen || {}).ideal;
+  if (!ib || !(ib.track || []).length) return null;
+  const t = ib.track, d0 = isoDay(PAPER_START), last = t[t.length - 1];
+  const before = t.filter(x => x[0] <= d0), nav0 = before.length ? before[before.length - 1][1] : null;
+  const f = nav0 && last[0] > d0 ? last[1] / nav0 : 1, value = PAPER_BASE * f;
+  const tot = (ib.model || []).reduce((s, x) => s + (x.v || 0), 0) + (ib.cash || 0);
+  const items = (ib.model || []).map(x => ({key: x.key, value: tot ? value * x.v / tot : 0, since: x.since, entry: x.entry}));
+  const hist = nav0 ? t.filter(x => x[0] >= d0).map(x => [x[0], PAPER_BASE * x[1] / nav0]) : [];
+  return {items, value, cash: tot ? value * (ib.cash || 0) / tot : 0, chg: (f - 1) * 100, hist, asof: last[0], start: PAPER_START};
 }

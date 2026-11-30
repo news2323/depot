@@ -9,7 +9,7 @@ import datetime
 import sys
 import time
 
-from . import analytics, screen, sources
+from . import ki, analytics, screen, sources
 from .common import CLOUD, SourceError, asset_key, empty_portfolio, get_store, http_json, log, now_iso, tracked_assets
 
 BENCH = {"SP500": ("stock", "^GSPC", "S&P 500"), "BTC": ("crypto", "BTC", "Bitcoin"),
@@ -22,6 +22,8 @@ def strategy_assets(store):
     doc = store.get("screen.json") or {}
     ib = doc.get("ideal") or {}
     keys = list(doc.get("top") or []) + [x.get("key") for x in ib.get("items") or []] + [x.get("key") for x in ib.get("model") or []]
+    kd = store.get("ki.json") or {}      # KI-Strategie: Ideal-Depot und Papierdepot (Jakobs Wunsch vom 30.11.2026)
+    keys += [x.get("key") for x in (kd.get("ideal") or {}).get("items") or []] + [x.get("key") for x in (kd.get("paper") or {}).get("items") or []]
     return {k: {"kind": "stock", "symbol": k.split(":", 1)[1], "name": ""} for k in keys if k and k.startswith("stock:")}
 
 
@@ -578,6 +580,24 @@ def run_daily(store):
             logo_more = {r["key"]: {"kind": "stock", "symbol": r["symbol"], "name": r.get("name") or ""} for r in doc["list"]}
     except Exception as e:   # der Filter darf den Tageslauf nicht aufhalten
         log("Strategie: Fehler " + type(e).__name__)
+    # KI-Strategie (die alte Strategie, zurückgeholt am 30.11.2026): Sektoren, Titel aus KI und Halbleitern, Passung,
+    # Ideal-Depot und Papierdepot mit 5.000 € (ki.json)
+    try:
+        sp_c = (bench.get("SP500") or {}).get("c") or []
+        sec_h = {}
+        for name, etf, syms in ki.SECTORS:
+            h = sources.stock_history(etf, "2y")
+            if h:
+                sec_h[etf] = {"d": h["d"], "c": h["c"]}
+        sectors = ki.sector_strength(sec_h, sp_c)
+        kextra = ki.fetch(out, yf, market_6m, ki.strong_members(sectors, ki.answers()))
+        soxx = sources.stock_history("SOXX", "5y")
+        kdoc = ki.build(store, pf, out, kextra, push, sp_c, {"stocks": (market_fg or {}).get("value"), "crypto": (crypto_fg or {}).get("value")},
+                        semis=ki.semis_stats(soxx) if soxx else None, sectors=sectors or None, fx=(store.get("market.json") or {}).get("fx"))
+        for r in kdoc["list"]:
+            logo_more.setdefault(r["key"], {"kind": "stock", "symbol": r["symbol"], "name": r.get("name") or ""})
+    except Exception as e:
+        log("KI-Strategie: Fehler " + type(e).__name__)
     update_logos(store, dict(logo_more, **assets), dict({k: {"name": v["name"]} for k, v in logo_more.items()}, **out), meta)
     # Branchen der großen Indizes als Vergleich für die Sektoren des Depots (über die ETFs URTH und SPY)
     sector_bench = {}
