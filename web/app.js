@@ -1100,24 +1100,8 @@ function ruleSim(key) {
     rule: (eq - 1) * 100, hold: (c[n - 1] / c[i0] - 1) * 100, inv: inDays / (n - i0) * 100, now: {st: st[n - 1], held, rank: (scrRow(key) || {}).rank}};
 }
 /* ---------------------------------------------------------------- Zwei Strategien (Jakobs Wunsch vom 30.11.2026)
-   Wachstums-Momentum (screen.json) und die alte KI-Strategie (tracker/ki.py → ki.json), getrennt auf zwei Seiten, je ein
-   Ideal-Depot mit 5.000 € auf Papier ab dem 30.11.2026. Momentum: Modell aus screen.json → ideal.track ab dem Start
-   hochgerechnet. KI: Papierdepot aus ki.json → paper (Stücke), mit aktuellen Kursen bewertet. */
-const PAPER_BASE = 5000, PAPER_START = '2026-11-30';
-const isoDay = iso => Math.floor(Date.parse(String(iso).slice(0, 10) + 'T00:00:00Z') / DAY);
-function liveEur(key, fallback) {
-  const a = A(key), p = a.price;
-  if (p == null || a.error) return fallback;
-  const r = fxNow(curOf(key));
-  return r ? p / r : fallback;
-}
-function kiBook() {
-  const p = (S.ki || {}).paper;
-  if (!p) return null;
-  const items = (p.items || []).map(x => { const pe = liveEur(x.key, x.p_eur); return Object.assign({}, x, {pe, value: x.units * pe, pnl: x.entry_eur ? (pe / x.entry_eur - 1) * 100 : null}); });
-  const base = p.base || PAPER_BASE, value = p.cash + items.reduce((s, x) => s + x.value, 0);
-  return {items, value, cash: p.cash, base, start: p.start || PAPER_START, hist: p.hist || [], trades: p.trades || [], chg: (value / base - 1) * 100};
-}
+   Wachstums-Momentum (screen.json, Depot Momentum) und die alte KI-Strategie (tracker/ki.py → ki.json, Depot Jakob), getrennt
+   auf zwei Seiten. Das Musterdepot mit 5.000 € auf Papier zeigt die App nicht mehr (Jakobs Wunsch vom 30.11.2026 abends). */
 // Depot Jakob nach der KI-Strategie (Jakobs Wunsch vom 30.11.2026): echter Bestand, Startbetrag 5.000 € (KI_ANS capital in
 // tracker/ki.py), der Rest bis dahin ist noch frei. null ohne Bestand.
 const KI_CAP = 5000;
@@ -1128,15 +1112,4 @@ function kiDepBook() {
   if (!held.length) return (S._kd = null);
   const cap = Math.max(KI_CAP, jb.cost);
   return (S._kd = {jb, held, cap, cash: Math.max(0, cap - jb.cost), value: jb.value, cost: jb.cost, pnl: jb.value - jb.cost, pnlPct: jb.cost ? (jb.value / jb.cost - 1) * 100 : 0});
-}
-function momBook() {
-  const ib = (S.screen || {}).ideal;
-  if (!ib || !(ib.track || []).length) return null;
-  const t = ib.track, d0 = isoDay(PAPER_START), last = t[t.length - 1];
-  const before = t.filter(x => x[0] <= d0), nav0 = before.length ? before[before.length - 1][1] : null;
-  const f = nav0 && last[0] > d0 ? last[1] / nav0 : 1, value = PAPER_BASE * f;
-  const tot = (ib.model || []).reduce((s, x) => s + (x.v || 0), 0) + (ib.cash || 0);
-  const items = (ib.model || []).map(x => ({key: x.key, value: tot ? value * x.v / tot : 0, since: x.since, entry: x.entry}));
-  const hist = nav0 ? t.filter(x => x[0] >= d0).map(x => [x[0], PAPER_BASE * x[1] / nav0]) : [];
-  return {items, value, cash: tot ? value * (ib.cash || 0) / tot : 0, chg: (f - 1) * 100, hist, asof: last[0], start: PAPER_START};
 }

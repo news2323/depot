@@ -560,7 +560,7 @@ WT = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
 
 def events(prev, words, names, st, first, today):
-    """Neue Hinweise: Wort springt auf Kaufen oder Verkaufen, Stopp, neue Auswahl im Ideal-Depot, Übersicht am Monatsende.
+    """Neue Hinweise für das Depot Momentum: Wort springt auf Kaufen oder Verkaufen, Stopp, Übersicht am Monatsende.
     Jeder Hinweis höchstens einmal in 7 Tagen. Beim Wechsel der Strategie nur eine Übersicht."""
     seen = {(e["type"], e["key"]): e["day"] for e in (prev or {}).get("events") or []}
     old, why_old = (prev or {}).get("rules") or {}, (prev or {}).get("why") or {}
@@ -588,18 +588,7 @@ def events(prev, words, names, st, first, today):
                 add(k, names.get(k, k), "stop", "Deine Regel: Verkaufen sofort, %s" % WHY["stop"])
         elif w in ("Kaufen", "Verkaufen") and old.get(k) != w:
             add(k, names.get(k, k), "rule", "Deine Regel: %s zum Monatsende (%s), %s" % (w, me_txt, WHY.get(why, "")))
-    plog = ((prev or {}).get("ideal") or {}).get("log") or []
-    if st["log"] and (not plog or plog[-1]["day"] != st["log"][-1]["day"]):
-        x = st["log"][-1]
-        ks = lambda ss: [asset_key("stock", s) for s in ss]
-        add("ideal:" + _iso(x["day"]), "Musterdepot", "ideal", "Neue Auswahl zum Monatsende: %s%s" % (
-            ("neu " + nm(ks(x["in"]))) if x["in"] else "keine Änderung", ("; raus " + nm(ks(x["out"]))) if x["out"] else ""))
-    pst = {(e["sym"], e["day"]) for e in ((prev or {}).get("ideal") or {}).get("stops") or []}
-    for e in st["stops"]:
-        if (e["sym"], e["day"]) not in pst and e["day"] >= _today() - 5:
-            k = asset_key("stock", e["sym"])
-            add(k, names.get(k, e["sym"]), "istop", "Stopp im Musterdepot: %.0f %% unter dem Hoch seit Kauf, Platz bis Monatsende frei" % (
-                (1 - e["px"] / e["hi"]) * 100), k in words)
+    # Neue Auswahl und Stopps im Modell der Regel melden nichts mehr: die App zeigt kein Musterdepot (Jakobs Wunsch vom 30.11.2026)
     if today == me:
         parts = ["%s: %s" % (w, nm(by(w))) for w in ("Verkaufen", "Kaufen") if by(w)]
         add("depot:" + STRAT_DEP, "Depot Momentum", "monat", "Monatsende: " + ("; ".join(parts) if parts else "nichts zu tun, alles halten"))

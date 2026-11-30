@@ -1,6 +1,6 @@
 """KI-Strategie (die alte Strategie vom 22. bis 26.11.2026, zurückgeholt auf Jakobs Wunsch vom 30.11.2026 als zweite Strategie
-neben Wachstums-Momentum, screen.py). Gilt seit dem 30.11.2026 für das Depot Jakob (DEP, depot_plan); daneben läuft das
-Musterdepot mit 5.000 € auf Papier ab dem 30.11.2026 (paper).
+neben Wachstums-Momentum, screen.py). Gilt seit dem 30.11.2026 für das Depot Jakob (DEP, depot_plan). Das Musterdepot mit
+5.000 € auf Papier ab dem 30.11.2026 (paper) rechnet still weiter mit; die App zeigt es nicht mehr.
 
 Der Filter läuft im Tageslauf über eine feste Auswahl von Titeln aus dem KI- und Halbleiterumfeld, den großen Titeln
 starker Sektoren (SECTORS) und allen verfolgten Aktien. Je Titel entstehen Bausteine von 0 bis 1, daraus die Passung
@@ -555,7 +555,7 @@ def build(store, pf, out, extra, push, sp, fg=None, semis=None, mfg=None, sector
     held = {x["key"] for x in (pp or {}).get("items") or []}
     ib = ideal(rows, held, ans, semis, fg, (prev.get("ideal") or {}).get("items"))
     fx = dict(fx or {})
-    pap, trades = paper(pp, rows, ib, fx, today)
+    pap, _ = paper(pp, rows, ib, fx, today)
     held = {x["key"] for x in pap["items"]}
     words = rule_words(rows, held, ans, ib)
     dep = depot_plan(rows, pf, ans, semis, fg, fx, prev.get("depot") or {})
@@ -569,11 +569,7 @@ def build(store, pf, out, extra, push, sp, fg=None, semis=None, mfg=None, sector
             if w in ("Kaufen", "Verkaufen") and old.get(k) != w:
                 push(pf, "KI-Strategie: %s" % names.get(k, k.split(":", 1)[-1]),
                      "Depot Jakob: %s zum Monatsende nach der KI-Strategie.\nKeine Anlageberatung." % w)
-    if trades and pp:          # Umschichtung zum Monatsende (nicht beim Start)
-        nm = lambda act: ", ".join(names.get(t["key"], t["key"].split(":", 1)[1]) for t in trades if t["act"] == act)
-        body = "Musterdepot umgeschichtet und gleich gewichtet." + (" Verkauft: %s." % nm("Verkauf") if nm("Verkauf") else "") \
-            + (" Gekauft: %s." % nm("Kauf") if nm("Kauf") else "")
-        push(pf, "KI-Strategie: Monatsende", body + "\nKeine Anlageberatung.")
+    # Musterdepot (paper): rechnet weiter mit, die App zeigt es nicht mehr und es meldet nichts (Jakobs Wunsch vom 30.11.2026)
     log("KI-Strategie: %d Titel bewertet, %d im Ideal-Depot" % (len(rows), len(ib["items"])))
     return doc
 
