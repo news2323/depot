@@ -33,7 +33,7 @@ const CMP = {Gesamt: 'Dein Depot', Aktien: 'Deine Aktien und ETFs', Krypto: 'Dei
 
 function render() {
   if (!LOCAL && !cfg) return renderSetup();
-  S._jb = null; S._kd = undefined; S._ideal = undefined; S._rules = null; S._alias = null; S._since = null;   // Depot Momentum, Ideal-Depot, Wort je Titel neu rechnen
+  S._jb = null; S._kd = undefined; S._kp = undefined; S._ideal = undefined; S._rules = null; S._alias = null; S._since = null;   // Depot Momentum, Ziel, Depot Jakob, Wort je Titel neu rechnen
   const c = calc(), now = new Date(), upd = S.market.updated;
   const stale = upd && Date.now() - Date.parse(upd) > 45 * 6e4;
   if (!TABS.some(t => t[0] === S.tab)) S.tab = 'home';
@@ -705,7 +705,7 @@ function questionsCard() {
   const open = QUESTIONS.filter(q => ansOf(q.id) == null), done = QUESTIONS.filter(q => ansOf(q.id) != null);
   const qhtml = q => `<div class="qq"><div class="qt">${esc(q.q)}${q.lesson ? ' <span class="chip warn">Lehre aus FTX</span>' : ''}</div>${q.why ? `<div class="qw">${esc(q.why)}</div>` : ''}
     <div class="qo">${q.o.map(([v, l]) => `<button class="pillbtn ${String(ansOf(q.id)) === String(v) ? 'on' : ''}" data-act="ans" data-id="${q.id}" data-v="${esc(String(v))}">${esc(l)}</button>`).join('')}</div></div>`;
-  return card('Fragen an dich', open.length ? `${open.length} offen · jede Antwort wirkt sofort auf Ideal-Depot und Regeln` : 'Alle beantwortet · du kannst jede Antwort ändern',
+  return card('Fragen an dich', open.length ? `${open.length} offen · jede Antwort wirkt sofort auf Ziel und Regeln` : 'Alle beantwortet · du kannst jede Antwort ändern',
     `${open.slice(0, 4).map(qhtml).join('')}${open.length > 4 ? `<p class="hint">Noch ${open.length - 4} weitere Fragen, sobald diese beantwortet sind.</p>` : ''}
     <details class="qdone"><summary>Deine Antworten (${done.length})</summary>${done.map(qhtml).join('')}</details>`, '', 'span5');
 }
@@ -714,8 +714,8 @@ const ruleRows = rows => `<div class="rules">${rows.map(r => `<div class="rule">
 function checkCard() {
   const mode = rcMode(), rc = ruleCheck(mode);
   const body = rc.rows.length ? ruleRows(rc.rows) : '<p class="empty">Keine Positionen für diese Auswahl.</p>';
-  return card('Regel-Check', 'Ideal-Depot oder Depot Momentum gegen dein Profil', body + `<p class="hint">Gezählt werden Aktien und Länder-ETFs der Regel${ansOf('etf') === 'base' ? ', dazu deine ETFs' : ''}${ansOf('crypto') === 'part' ? ' und Krypto' : ''}. Hauptdepot und Fenja zählen nicht mit. Keine Anlageberatung.</p>`,
-    seg('rcm', ['Ideal-Depot', 'Depot Momentum'], mode === 'ideal' ? 'Ideal-Depot' : 'Depot Momentum'), 'span7');
+  return card('Regel-Check', 'Ziel oder Depot Momentum gegen dein Profil', body + `<p class="hint">Gezählt werden Aktien und Länder-ETFs der Regel${ansOf('etf') === 'base' ? ', dazu deine ETFs' : ''}${ansOf('crypto') === 'part' ? ' und Krypto' : ''}. Hauptdepot und Fenja zählen nicht mit. Keine Anlageberatung.</p>`,
+    seg('rcm', ['Ziel', 'Depot Momentum'], mode === 'ideal' ? 'Ziel' : 'Depot Momentum'), 'span7');
 }
 function guardCard() {
   const g = guardRails(ruleCheck(rcMode()));
@@ -739,7 +739,7 @@ function candCard() {
   let xs = all.filter(r => fl === 'Watchlist' ? watch.has(r.key) : fl === 'Länder' ? r.market : fl === 'Neu für dich' ? r.rank && !held.has(r.key) && !plan.has(r.key) : !!r.rank);
   xs.sort((a, b) => (a.rank || 999) - (b.rank || 999) || (b.rs || 0) - (a.rs || 0));
   const more = xs.length > 15 && !S.scAll; if (more) xs = xs.slice(0, 15);
-  const tagOf = k => held.has(k) ? '<span class="chip">im Depot Momentum</span>' : plan.has(k) ? '<span class="chip blue">im Ideal-Depot</span>' : '';
+  const tagOf = k => held.has(k) ? '<span class="chip">im Depot Momentum</span>' : plan.has(k) ? '<span class="chip blue">im Ziel</span>' : '';
   const bar = (l, v, mx) => `<div class="fb"><span>${l}</span><i><b style="width:${Math.max(0, Math.min(100, (v || 0) / mx * 100))}%${v < 0 ? ';background:var(--down)' : ''}"></b></i><em class="num">${v == null ? '–' : pctS(v, 0)}</em></div>`;
   const rows = xs.map(r => {
     const open = S.scx === r.key, tracked = !!(D(r.key).hist || A(r.key).price), mx = Math.max(10, ...[r.r3, r.r6, r.r9, r.r12].map(v => Math.abs(v || 0)));
@@ -756,7 +756,7 @@ function candCard() {
   return card('Kandidaten', `Die stärksten im Aufwärtstrend aus ${m.sp || 500} Aktien des S&P 500, ${m.ndx || 100} des Nasdaq-100, ${m.welt != null ? m.welt + ' aus Europa, China, Hongkong' : 'Europa, China, Hongkong'} (dazu TSMC und SK Hynix) und ${m.markets || 18} Länder-ETFs · ${b.trend || '–'} von ${b.n || '–'} im Aufwärtstrend · ${stampDe(sc.updated)}`,
     `<div class="tblwrap"><table class="tbl cand"><thead><tr><th>Stärke</th><th>Titel</th><th class="r">Rang</th><th class="r">3 Mon.</th><th class="r hm">12 Mon.</th><th class="r hm">vom Hoch</th><th class="r hm">Umsatz</th><th class="r">5 Tage</th></tr></thead><tbody>${rows}</tbody></table></div>${empty}
     ${more ? `<div class="btnrow"><button class="btn sm ghost" data-act="scall">Alle zeigen</button></div>` : ''}
-    <p class="hint">Stärke 1 bis 99: Rang der relativen Stärke unter allen Titeln der Auswahl, wie das RS-Rating von IBD. Gerechnet aus der Rendite mit Dividenden: 3 Monate zählen 40 %, 6, 9 und 12 Monate je 20 %. Rang: Platz unter den Titeln im Aufwärtstrend (Kurs über der 200-Tage-Linie, 50-Tage-Linie darüber); die ersten ${ib.n} bilden das Ideal-Depot. Umsatz: Wachstum zum Vorjahr, nur zur Info, die Regel braucht ihn nicht. Zeile antippen für Details. Eine Auswahl, keine Kaufempfehlung. Keine Anlageberatung.</p>`,
+    <p class="hint">Stärke 1 bis 99: Rang der relativen Stärke unter allen Titeln der Auswahl, wie das RS-Rating von IBD. Gerechnet aus der Rendite mit Dividenden: 3 Monate zählen 40 %, 6, 9 und 12 Monate je 20 %. Rang: Platz unter den Titeln im Aufwärtstrend (Kurs über der 200-Tage-Linie, 50-Tage-Linie darüber); die ersten ${ib.n} bilden das Ziel für dein Depot. Umsatz: Wachstum zum Vorjahr, nur zur Info, die Regel braucht ihn nicht. Zeile antippen für Details. Eine Auswahl, keine Kaufempfehlung. Keine Anlageberatung.</p>`,
     seg('scf', ['Stärkste', 'Neu für dich', 'Watchlist', 'Länder'], fl), 'span12');
 }
 /* ---------------------------------------------------------------- Backtest und Recherche (Jakobs Wunsch vom 26. und 27.11.2026)
@@ -809,26 +809,26 @@ function btSources(b) {
   return `<p class="body small" style="margin-top:0">Recherche vom ${dateDe(b.made)}: bekannte Strategien von Hedgefonds und Wachstums-Investoren, ihre Regeln und belegten Ergebnisse. Daten für den Test:</p>
     <ul class="dots">${(b.sources || []).map(s => `<li>${s.url ? `<a href="${esc(safeUrl(s.url) || '#')}" target="_blank" rel="noopener">${esc(s.t)}</a>` : esc(s.t)}${s.x ? ` <span class="muted">· ${esc(s.x)}</span>` : ''}</li>`).join('')}</ul>`;
 }
-// Ideal-Depot nachgerechnet: das Modell aus screen.json (heutige Auswahl, seit Beginn der Kurse) gegen S&P 500 und Nasdaq-100
+// Musterdepot nachgerechnet: das Modell aus screen.json (heutige Auswahl, seit Beginn der Kurse) gegen S&P 500 und Nasdaq-100
 function modelCard() {
   const m = (S.screen || {}).ideal || {}, tr = m.track || [];
   if (tr.length < 20) return '';
   const r = (tr[tr.length - 1][1] / tr[0][1] - 1) * 100, sp = benchIndex('SP500', [tr[0][0], tr[tr.length - 1][0]]), nd = benchIndex('NDX', [tr[0][0], tr[tr.length - 1][0]]);
   let peak = 0, dd = 0; for (const [, v] of tr) { peak = Math.max(peak, v); dd = Math.min(dd, (v / peak - 1) * 100); }
   const kpi = (l, v, n, cls = '') => `<div class="sx-kpi"><span>${l}</span><b class="num ${cls}">${v}</b>${n ? `<small>${n}</small>` : ''}</div>`;
-  return `<section class="card span12"><div class="head"><div><h2>Ideal-Depot nachgerechnet</h2><p class="sub">Die Regel Tag für Tag seit ${dateDe(dayIso(tr[0][0]))}, mit der heutigen Auswahl</p></div></div>
-    <div class="sx-kpis">${kpi('Ideal-Depot', pctS(r, 0), 'seit ' + dateDe(dayIso(tr[0][0])), sign(r))}${sp ? kpi('S&P 500', pctS((sp[1] - 1) * 100, 0), 'ohne Dividenden', sign(sp[1] - 1)) : ''}${nd ? kpi('Nasdaq-100', pctS((nd[1] - 1) * 100, 0), 'ohne Dividenden', sign(nd[1] - 1)) : ''}${kpi('Größter Rückgang', pctS(dd, 0), 'im Zeitraum')}${kpi('Stopps', String((m.stops || []).length), 'ausgelöst')}</div>
+  return `<section class="card span12"><div class="head"><div><h2>Musterdepot nachgerechnet</h2><p class="sub">Die Regel Tag für Tag seit ${dateDe(dayIso(tr[0][0]))}, mit der heutigen Auswahl</p></div></div>
+    <div class="sx-kpis">${kpi('Musterdepot', pctS(r, 0), 'seit ' + dateDe(dayIso(tr[0][0])), sign(r))}${sp ? kpi('S&P 500', pctS((sp[1] - 1) * 100, 0), 'ohne Dividenden', sign(sp[1] - 1)) : ''}${nd ? kpi('Nasdaq-100', pctS((nd[1] - 1) * 100, 0), 'ohne Dividenden', sign(nd[1] - 1)) : ''}${kpi('Größter Rückgang', pctS(dd, 0), 'im Zeitraum')}${kpi('Stopps', String((m.stops || []).length), 'ausgelöst')}</div>
     <div class="chart" id="ch-model"></div><div id="lg-model"></div>
-    <p class="hint">Mit der heutigen Auswahl zurückgerechnet: Wer heute dazugehört, lief oft vorher gut. Das schönt diese Zahl; ehrlicher ist der Backtest darunter mit der damaligen Zusammensetzung. Ab heute läuft das Modell jeden Tag weiter. Keine Anlageberatung.</p></section>`;
+    <p class="hint">Mit der heutigen Auswahl zurückgerechnet: Wer heute dazugehört, lief oft vorher gut. Das schönt diese Zahl; ehrlicher ist der Backtest darunter mit der damaligen Zusammensetzung. Ab heute läuft das Musterdepot jeden Tag weiter. Keine Anlageberatung.</p></section>`;
 }
 function drawModel(el) {
   const tr = ((S.screen || {}).ideal || {}).track || [];
   if (tr.length < 2) return;
-  const d = tr.map(x => x[0]), s = [{name: 'Ideal-Depot', color: 'var(--accent)', area: true, pts: tr.map(x => [x[0], (x[1] / tr[0][1] - 1) * 100])}];
+  const d = tr.map(x => x[0]), s = [{name: 'Musterdepot', color: 'var(--accent)', area: true, pts: tr.map(x => [x[0], (x[1] / tr[0][1] - 1) * 100])}];
   const sp = benchIndex('SP500', d), nd = benchIndex('NDX', d);
   if (nd) s.push({name: 'Nasdaq-100', color: 'var(--s2)', pts: d.map((x, i) => [x, (nd[i] - 1) * 100])});
   if (sp) s.push({name: 'S&P 500', color: 'var(--ink3)', pts: d.map((x, i) => [x, (sp[i] - 1) * 100])});
-  lineChart(el, s, {fmt: v => pctS(v, 0), height: 220, label: 'Ideal-Depot nach der Regel gegen die Indizes, in Prozent', hlines: [{y: 0, label: '', color: 'var(--line2)'}]});
+  lineChart(el, s, {fmt: v => pctS(v, 0), height: 220, label: 'Musterdepot nach der Regel gegen die Indizes, in Prozent', hlines: [{y: 0, label: '', color: 'var(--line2)'}]});
   $('#lg-model').innerHTML = legend(s);
 }
 const BTV = ['Ergebnis', 'Strategien', 'Gegenproben', 'Jahre', 'Streuung', 'Quellen'];
@@ -840,9 +840,60 @@ function btCard() {
   return card('Backtest: 10 Jahre', `${dateDe(b.period.start)} bis ${dateDe(b.period.end)} · S&P 500, Nasdaq-100 und die Aktien aus Europa, China und Hongkong im MSCI ACWI so, wie sie damals zusammengesetzt waren, TSMC und SK Hynix, dazu ${b.universe.markets} Länder-ETFs · nur Daten von damals`,
     fn(b) + `<p class="hint">Ohne Steuern. Vergangene Renditen sagen nichts Sicheres über die Zukunft. Keine Anlageberatung.</p>`, seg('btv', BTV, v), 'span12');
 }
-/* ---------------------------------------------------------------- Strategie, Ansicht „Heute“ (Aufbau vom 24.11.2026, Jakobs Wunsch)
-   Depot Momentum (Wert, Lage, Kennzahlen, Diagramm gegen S&P 500 und Nasdaq-100), Plan (Ideal-Depot als Ziel je Titel mit Bestand
-   und Wort deiner Regel, daneben die nächsten Schritte), Lage (Prüfungen und Hinweise). Bausteine mit Präfix sx- (app.css). */
+/* ---------------------------------------------------------------- Bausteine der Strategie-Seiten (Jakobs Wunsch vom 30.11.2026:
+   übersichtlicher und klar beschriftet). Beide Strategien haben dieselbe Seite „Heute“: Kopf mit deinem Depot, „Was jetzt zu tun
+   ist“, „Positionen und Ziel“, Lage, Musterdepot. Begriffe: Depot = echtes Geld, Ziel = was die Regel für dein Depot vorsieht,
+   Musterdepot = dieselbe Regel mit 5.000 € auf Papier ab dem 30.11.2026 (momBook, kiBook in app.js). */
+const ddmm = iso => { const p = String(iso || '').slice(0, 10).split('-'); return p.length === 3 ? `${+p[2]}.${+p[1]}.` : '–'; };
+const kpiBox = (l, v, n, extra = '') => `<div class="sx-kpi"><span>${l}</span><b class="num">${v}</b>${n ? `<small>${n}</small>` : ''}${extra}</div>`;
+const fgKpi = fg => kpiBox('Stimmung', `<span class="${fg != null && fg < FEAR ? 'neg' : ''}">${fg ?? '–'}</span>`, fg == null ? 'Angst und Gier' : fg < FEAR ? 'extreme Angst' : fg < 45 ? 'Angst' : fg <= 55 ? 'neutral' : 'Gier');
+const stepRows = xs => `<div class="srows">${xs.map(x => `<button class="srow" data-act="open" data-key="${esc(x.show || x.key)}">${tag(x.key)}<b class="num">${x.amt ? (x.minus ? '−' : '') + eur(x.amt, 0) : ''}</b></button>`).join('')}</div>`;
+const stepNote = t => `<p class="small muted" style="margin:6px 0 0">${t}</p>`;
+const stepTags = xs => `<div class="tgs">${xs.map(x => `<button class="pp-tg" data-act="open" data-key="${esc(x.show || x.key)}">${tag(x.key)}</button>`).join('')}</div>`;
+const sumAmt = xs => xs.reduce((t, x) => t + (x.amt || 0), 0);
+const linkCard = (act, v, t, sub) => `<button class="card span12 sx-link" data-act="${act}" data-v="${v}"><div><h2>${t}</h2><p class="sub">${sub}</p></div><span class="chev"></span></button>`;
+// „Was jetzt zu tun ist“: nummerierte Schritte [Titel, wann, Inhalt]
+function todoCard(lead, steps) {
+  return `<section class="card span12 sx-todo"><div class="head"><div><h2>Was jetzt zu tun ist</h2>${lead ? `<p class="sub">${lead}</p>` : ''}</div></div>
+    <ol class="steps sx-steps">${steps.map((x, i) => `<li><span class="sn">${i + 1}</span><div><div class="sh2"><b>${x[0]}</b>${x[1] ? `<span>${x[1]}</span>` : ''}</div>${x[2]}</div></li>`).join('')}</ol></section>`;
+}
+// Zeile in „Positionen und Ziel“: Wertung links (Stärke bzw. Passung), Logo, Name, Wort der Regel mit Betrag, heute, seit Kauf,
+// Bestand gegen Ziel. Am Handy nur Name mit Wort und Bestand.
+function posRow(o) {
+  const h = o.h, v = h ? h.value : 0, fill = o.tgt ? Math.min(1, v / o.tgt) : 1;
+  const pnl = h && h.cost ? (h.value / h.cost - 1) * 100 : null, day = h && h.dayEur != null && h.value - h.dayEur > 0 ? h.dayEur / (h.value - h.dayEur) * 100 : null;
+  const amt = o.amt >= 1 ? eur(o.amt, 0) : '', goal = o.tgt ? 'Ziel ' + eur(o.tgt, 0) : 'nicht im Ziel';
+  return `<button class="sx-prow" data-act="open" data-key="${esc(o.show || o.key)}">${o.badge}${logo(o.show || o.key)}
+      <span class="sx-pn"><b>${esc(shortName(o.key))}</b><small class="d">${esc(o.sub || '')}</small><small class="m">${o.word ? `<span class="rw ${o.cls || ''}">${o.word}${amt ? ' ' + amt : ''}</span>` : esc(o.sub || '')}</small></span>
+      <span class="sx-pw">${o.word ? `<span class="chip ${o.cls || ''}"${o.why ? ` title="${esc(o.why)}"` : ''}>${o.word}</span>${amt ? `<small class="num">${amt}</small>` : ''}` : ''}</span>
+      <span class="sx-pc num ${sign(day)}">${h ? pctS(day, 1) : '–'}</span><span class="sx-pc num ${sign(pnl)}">${h ? pctS(pnl, 1) : '–'}</span>
+      <span class="sx-pv num"><b>${h ? eur(v, 0) : '–'}</b><small class="d">${goal}</small><small class="m">${h ? `<span class="${sign(pnl)}">${pctS(pnl, 1)}</span> seit Kauf` : goal}</small><i class="sx-bar${o.tgt ? '' : ' off'}"><i style="width:${fill * 100}%"></i></i></span></button>`;
+}
+// Felder je Zieltitel (gefüllt = Bestand am Ziel), Reserve gestreift
+function allocBar(items, reserve, wItem) {
+  if (!items.length) return '';
+  const done = items.filter(x => x.have > 0).length;
+  return `<div class="sx-alloc" role="img" aria-label="${done} von ${items.length} Zieltiteln im Depot">${items.map(x => `<i title="${esc(x.label)}: ${eur(x.have, 0)} von ${eur(x.tgt, 0)}"><b style="width:${Math.min(100, x.have / x.tgt * 100)}%"></b></i>`).join('')}${reserve >= 0.005 ? `<i class="res" style="flex:${reserve / (wItem || 1)}" title="Reserve ${nf(reserve * 100, 0)} %"></i>` : ''}</div>
+    <div class="sx-allocl"><span>${done} von ${items.length} Zieltiteln im Depot</span><span>je Feld ein Titel, gefüllt = Bestand am Ziel</span></div>`;
+}
+function posCard(o) {
+  return `<section class="card span12 sx-plan${o.has ? '' : ' nohold'}"><div class="head"><div><h2>Positionen und Ziel</h2><p class="sub">${o.sub}</p></div></div>${o.lead ? `<p class="sx-lead">${o.lead}</p>` : ''}${o.alloc || ''}
+    ${o.rows ? `<div class="sx-th"><span>Titel</span><span>Regel</span><span class="r">Heute</span><span class="r">Seit Kauf</span><span class="r">Bestand</span></div><div class="sx-plist">${o.rows}</div>` : `<p class="empty">${o.empty || 'Kein Titel im Ziel.'}</p>`}
+    <p class="hint">${o.legend}</p></section>`;
+}
+// Musterdepot: Erklärung, Kennzahlen, Bestand links, rechts der Wechsel zum Monatsende (und bei der KI-Strategie die letzten Käufe)
+function paperCard(o) {
+  const rows = o.rows.map(x => `<button class="pp-row" data-act="open" data-key="${esc(x.key)}">${logo(x.key)}<span class="sx-pn"><b>${esc(shortName(x.key))}</b><small>${esc(x.sub)}</small></span>
+    <span class="pp-v num"><b>${eur(x.value, 0)}</b><small>${nf(x.pct, 1)} %${x.pnl != null ? ` · <span class="${sign(x.pnl)}">${pctS(x.pnl, 1)}</span>` : ''}</small></span></button>`).join('');
+  return `<section class="card span12 sx-paper"><div class="head"><div><h2>${o.title}</h2><p class="sub">${o.sub}</p></div><span class="sx-mode">Papier, kein echtes Geld</span></div>
+    <p class="sx-lead">${o.lead}</p>${o.kpis}
+    <div class="sx-cols"><div class="sx-main"><h3>Bestand</h3>${rows ? `<div class="pp-list">${rows}</div>` : '<p class="empty">Noch leer.</p>'}</div><div class="sx-side">${o.side}</div></div>
+    <p class="hint">Keine Anlageberatung.</p></section>`;
+}
+function swapBox(when, out, add) {
+  const line = (cls, lbl, ks) => `<div class="pp-sw"><span class="pp-lbl ${cls}">${lbl}</span><div class="tgs">${ks.length ? ks.map(k => `<button class="pp-tg" data-act="open" data-key="${esc(k)}">${tag(k)}</button>`).join('') : '<span class="muted small">nichts</span>'}</div></div>`;
+  return `<h3>Zum Monatsende</h3><p class="small muted pp-when">${when}</p>${line('bad', 'Raus', out)}${line('good', 'Rein', add)}`;
+}
 function stratState(ib) {
   const b = ib.breadth || {};
   return ib.items.length < ib.n ? ['warn', 'Teilweise Reserve', `Nur ${ib.items.length} Titel sind im Aufwärtstrend vorn. Freie Plätze bleiben Reserve, bis neue Titel in den Trend kommen.`]
@@ -866,7 +917,7 @@ function stratChecks(ib) {
   chk.push(outR.length ? ['warn', `Nicht mehr unter den ${ib.keep || ib.n} stärksten`, `${outR.map(k => `${nm(k)} (Rang ${sr(k).rank || '–'})`).join(', ')}. Nach deiner Regel Tausch zum Monatsende (${meTxt()}), wenn das so bleibt.`]
     : ['ok', `Alle unter den ${ib.keep || ib.n} stärksten`, 'Kein Tausch nötig, solange das bis zum Monatsende hält.']);
   const fresh = ib.items.filter(x => !jh[x.key]);
-  if (fresh.length) chk.push(['info', 'Neu im Ideal-Depot', `${fresh.map(x => `${nm(x.key)} (Rang ${x.rank})`).join(', ')}: Kaufen zum Monatsende (${meTxt()}), wenn sie dann noch vorn liegen.`]);
+  if (fresh.length) chk.push(['info', 'Neu im Ziel', `${fresh.map(x => `${nm(x.key)} (Rang ${x.rank})`).join(', ')}: Kaufen zum Monatsende (${meTxt()}), wenn sie dann noch vorn liegen.`]);
   const d0 = new Date().toISOString().slice(0, 10), d21 = new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10);
   const ed = k => sr(k).earnings || D(k).earnings_date || '';
   const soon = keys.filter(k => ed(k) >= d0 && ed(k) <= d21).sort((a, b) => ed(a).localeCompare(ed(b)));
@@ -877,27 +928,28 @@ function stratChecks(ib) {
 // Nächste Schritte im Depot Momentum: Stopp sofort, Startkäufe oder Rest vom Startbetrag, Tausch zum Monatsende, Monatsrate, Halten
 function stratSteps(ib) {
   const jh = jakobHeld(), empty = !Object.keys(jh).length, keys = [...new Set([...ib.items.map(x => x.key), ...Object.keys(jh)])];
-  const rs = keys.map(k => ({key: k, r: ruleOf(k)})).filter(x => x.r), grp = w => rs.filter(x => x.r.word === w);
-  const lines = xs => `<div class="srows">${xs.map(x => `<button class="srow" data-act="open" data-key="${esc((jh[x.key] && jh[x.key].via ? jh[x.key].via[0] : x.key))}">${tag(x.key)}<b class="num">${x.r.eur ? eur(x.r.eur, 0) : ''}</b></button>`).join('')}</div>`;
+  const rs = keys.map(k => ({key: k, show: jh[k] && jh[k].via ? jh[k].via[0] : k, r: ruleOf(k)})).filter(x => x.r).map(x => Object.assign(x, {amt: x.r.eur}));
+  const grp = w => rs.filter(x => x.r.word === w), me = meTxt(), dep = esc(depName(STRAT_DEP));
   const steps = [], now = grp('Verkaufen').filter(x => x.r.when === 'sofort'), later = grp('Verkaufen').filter(x => x.r.when !== 'sofort');
-  if (now.length) steps.push(['Verkaufen', 'sofort, Stopp', lines(now)]);
+  if (now.length) steps.push(['Sofort verkaufen', 'Stopp erreicht', stepRows(now)]);
   // Rest vom Startbetrag (Jakobs Wunsch vom 24.11.2026): Stehen zum Monatsende Käufe an, bezahlen Verkäufe und Rest sie; sonst
   // werden fehlende Titel und Lücken auf gleiches Gewicht in einem Schritt aufgefüllt
   const rest = empty ? 0 : Math.max(0, (+ansOf('capital') || 0) - jakobBook().cost), buys = grp('Kaufen');
   const gaps = !buys.length && !later.length && rest >= ib.minp ? ib.items.map(it => ({key: it.key, gap: Math.max(0, it.eur - ((jh[it.key] || {}).value || 0))})).filter(x => x.gap > 0) : [];
   const gsum = gaps.reduce((a, x) => a + x.gap, 0);
-  if (empty && buys.length) steps.push(['Startkäufe', `${buys.length} Titel, je ${eur(ib.items[0].eur, 0)}`, `<div class="tgs">${buys.map(x => tag(x.key)).join('')}</div><p class="small muted" style="margin:6px 0 0">Zum Monatsende (${meTxt()}) kaufen, wie im Backtest. Im Depot „Jakob“ eintragen.</p>`]);
-  if (later.length) steps.push(['Verkaufen', 'zum Monatsende, ' + meTxt(), lines(later)]);
-  if (!empty && buys.length) steps.push(['Kaufen', 'zum Monatsende, ' + meTxt(), lines(buys) + `<p class="small muted" style="margin:4px 0 0">Je ${eur(ib.items[0].eur, 0)}, gleich gewichtet${later.length || rest >= 1 ? `; bezahlt aus ${later.length ? 'den Verkäufen' : ''}${later.length && rest >= 1 ? ' und ' : ''}${rest >= 1 ? `dem Rest vom Startbetrag (${eur(rest, 0)})` : ''}` : ''}.</p>`]);
-  if (gaps.length) steps.push(['Startbetrag auffüllen', `${eur(rest, 0)} offen`, `<div class="srows">${gaps.sort((a, b) => b.gap - a.gap).map(x => `<button class="srow" data-act="open" data-key="${esc(x.key)}">${tag(x.key)}<b class="num">${eur(Math.round(x.gap * Math.min(1, rest / gsum) / 10) * 10, 0)}</b></button>`).join('')}</div><p class="small muted" style="margin:4px 0 0">Auf gleiches Gewicht.</p>`]);
-  if (grp('Nachkaufen').length && !gaps.length) steps.push(['Nachkaufen', 'Startbetrag anlegen', lines(grp('Nachkaufen'))]);
+  if (later.length) steps.push(['Verkaufen', 'zum Monatsende, ' + me, stepTags(later) + stepNote(`Ganz verkaufen, zusammen etwa ${eur(sumAmt(later), 0)}.`)]);
+  if (buys.length) steps.push([empty ? 'Startkäufe' : 'Kaufen', 'zum Monatsende, ' + me, stepTags(buys) + stepNote(`Je ${eur(buys[0].amt, 0)}, zusammen ${eur(sumAmt(buys), 0)}. ${empty
+    ? `Gleicher Betrag je Titel, wie im Backtest. Die Käufe im Depot „${dep}“ eintragen.`
+    : `Gleicher Betrag je Titel${later.length || rest >= 1 ? `, bezahlt aus ${later.length ? 'den Verkäufen' : ''}${later.length && rest >= 1 ? ' und ' : ''}${rest >= 1 ? `dem Rest vom Startbetrag (${eur(rest, 0)})` : ''}` : ''}.`}`)]);
+  if (gaps.length) steps.push(['Startbetrag auffüllen', `${eur(rest, 0)} offen`, stepRows(gaps.sort((a, b) => b.gap - a.gap).map(x => ({key: x.key, amt: Math.round(x.gap * Math.min(1, rest / gsum) / 10) * 10}))) + stepNote('Auf gleiches Gewicht.')]);
+  if (grp('Nachkaufen').length && !gaps.length) steps.push(['Aufstocken', 'Startbetrag anlegen', stepTags(grp('Nachkaufen')) + stepNote(`Zusammen ${eur(sumAmt(grp('Nachkaufen')), 0)}; der Betrag je Titel steht unten in der Liste.`)]);
   const over = ib.items.filter(it => jh[it.key] && overCap(jh[it.key].value, ib) >= ib.minp / 2);
-  if (over.length) steps.push(['Teilverkauf', `über ${capPct()} %, zum Monatsende`, `<div class="srows">${over.map(it => `<button class="srow" data-act="open" data-key="${esc(jh[it.key].via ? jh[it.key].via[0] : it.key)}">${tag(it.key)}<b class="num">−${eur(overCap(jh[it.key].value, ib), 0)}</b></button>`).join('')}</div><p class="small muted" style="margin:4px 0 0">Erlös auf die übrigen Titel verteilen.</p>`]);
-  const r = gaps.length || rest >= ib.minp ? null : monthlyRate();   // Monatsrate erst, wenn der Startbetrag angelegt ist
+  if (over.length) steps.push(['Teilverkauf', `über ${capPct()} %, zum Monatsende`, stepRows(over.map(it => ({key: it.key, show: jh[it.key].via ? jh[it.key].via[0] : it.key, amt: overCap(jh[it.key].value, ib), minus: true}))) + stepNote('Erlös auf die übrigen Titel verteilen.')]);
+  const r = empty || gaps.length || rest >= ib.minp ? null : monthlyRate();   // Monatsrate erst, wenn der Startbetrag angelegt ist
   if (r) steps.push([`Monatsrate ${new Date().toLocaleDateString('de-DE', {month: 'long'})}`, eur(r.m, 0) + (r.reserve ? ` · ${eur(r.reserve, 0)} Reserve` : ''),
-    r.pick.length ? `<div class="srows">${r.pick.map(x => `<button class="srow" data-act="open" data-key="${esc(x.key)}">${tag(x.key)}<b class="num">${eur(x.eur, 0)}</b></button>`).join('')}</div>` : `<p class="small muted" style="margin:0">${esc(r.why)}</p>`]);
-  if (!grp('Verkaufen').length) steps.push(['Monatsende prüfen', meTxt(), `<p class="small muted" style="margin:0">Rangfolge neu: Was nicht mehr unter den ${ib.keep || ib.n} stärksten im Aufwärtstrend ist, wird getauscht.${capPct() ? ` Titel über ${capPct()} % werden gekürzt.` : ''}</p>`]);
-  if (grp('Halten').length) steps.push(['Halten', '', `<div class="tgs">${grp('Halten').map(x => tag(x.key)).join('')}</div>`]);
+    r.pick.length ? stepRows(r.pick.map(x => ({key: x.key, amt: x.eur}))) : stepNote(esc(r.why))]);
+  if (grp('Halten').length) steps.push(['Halten', 'nichts tun', `<div class="tgs">${grp('Halten').map(x => tag(x.key)).join('')}</div>`]);
+  if (!grp('Verkaufen').length && !buys.length) steps.push(['Zum Monatsende', me, stepNote(`Die Rangfolge wird neu berechnet: Was nicht mehr unter den ${ib.keep || ib.n} stärksten im Aufwärtstrend ist, wird verkauft; freie Plätze bekommen die stärksten.${capPct() ? ` Titel über ${capPct()} % werden gekürzt.` : ''}`)]);
   return steps;
 }
 // Diagramm Depot Momentum: seit Kauf (Gewinn in % gegen gleiche Käufe im S&P 500) oder die heutigen Positionen zurückgerechnet
@@ -930,51 +982,46 @@ function drawJakob(el) {
 }
 // Karte 1: Depot Momentum auf einen Blick
 function stratTop(ib) {
-  const jb = jakobBook(), has = jb.held.some(p => p.value > 0), st = stratState(ib), ck = has ? stratChecks(ib).head : null;
-  const fg = (marketFg() || {}).value, cap = +ansOf('capital') || 0, b = ib.breadth || {};
-  const so = Object.keys(jakobHeld()).map(k => [k, stopOf(k)]).filter(x => x[1] && x[1].dd != null).sort((a, c) => a[1].dd - c[1].dd)[0];
-  const kpi = (l, v, n, extra = '') => `<div class="sx-kpi"><span>${l}</span><b class="num">${v}</b>${n ? `<small>${n}</small>` : ''}${extra}</div>`;
-  const stamp = S.screen && S.screen.updated ? stampDe(S.screen.updated) : 'heute';
+  const jb = jakobBook(), has = jb.held.some(p => p.value > 0), ck = has ? stratChecks(ib).head : null, nh = Object.keys(jakobHeld()).length;
+  const fg = (marketFg() || {}).value, cap = +ansOf('capital') || 5000, b = ib.breadth || {};
+  const so = stopPct() ? Object.keys(jakobHeld()).map(k => [k, stopOf(k)]).filter(x => x[1] && x[1].dd != null).sort((a, c) => a[1].dd - c[1].dd)[0] : null;
+  const stamp = S.screen && S.screen.updated ? stampDe(S.screen.updated) : 'heute', per = ib.items.length ? ib.items[0].eur : 0;
   const lead = has ? `<div class="sx-val num">${eur(jb.value, 0)}</div>
       <div class="sx-chgs"><span class="num ${sign(jb.pnl)}">${eurS(jb.pnl)} · ${pctS(jb.pnlPct, 1)}<small>seit Kauf</small></span><span class="num ${sign(jb.dayEur)}">${pctS(jb.dayPct, 1)}<small>heute</small></span></div>`
-    : `<div class="sx-val sm">${esc(st[1])}</div><p class="sx-lead">${esc(st[2])}</p>`;
-  const status = ck || [st[0], st[1]];
+    : `<div class="sx-val sm">Noch leer</div><p class="sx-lead">Startbetrag ${eur(cap, 0)}. ${ib.items.length ? `Zum Monatsende (${meTxt()}) kaufst du ${ib.items.length === 1 ? 'eine Aktie' : `die ${ib.items.length} stärksten Aktien im Aufwärtstrend, je ${eur(per, 0)}`}. Welche, steht unter „Was jetzt zu tun ist“.` : 'Gerade ist keine Aktie im Aufwärtstrend vorn; das Geld bleibt Reserve.'}</p>`;
+  const status = ck || (ib.items.length ? ['info', 'Startkäufe zum Monatsende'] : ['warn', 'Kein Titel im Trend']);
   const kpis = `<div class="sx-kpis">
-      ${cap ? kpi('Angelegt', `${eur(jb.cost || 0, 0)}<small> / ${eur(cap, 0)}</small>`, `Startbetrag, ${nf(Math.min(100, (jb.cost || 0) / cap * 100), 0)} %`, `<i class="sx-bar"><i style="width:${Math.min(100, (jb.cost || 0) / cap * 100)}%"></i></i>`) : ''}
-      ${kpi('Im Aufwärtstrend', `${b.trend ?? '–'}<small> / ${b.n ?? '–'}</small>`, b.n ? `${nf(b.trend / b.n * 100, 0)} % der Auswahl` : '')}
-      ${kpi('Stopp-Abstand', so ? `<span class="${so[1].near ? 'neg' : ''}">${pctS(so[1].dd, 0)}</span>` : '–', so ? `${esc(shortName(so[0]))}, Stopp bei −${stopPct() || '–'} %` : 'vom Hoch seit Kauf')}
-      ${kpi('Stimmung', `<span class="${fg != null && fg < FEAR ? 'neg' : ''}">${fg ?? '–'}</span>`, fg == null ? '' : fg < FEAR ? 'extreme Angst' : fg < 45 ? 'Angst' : fg <= 55 ? 'neutral' : 'Gier')}
-      ${kpi('Nächste Prüfung', meTxt(), 'zum Monatsende')}</div>`;
+      ${kpiBox('Angelegt', `${eur(jb.cost || 0, 0)}<small> / ${eur(cap, 0)}</small>`, `vom Startbetrag, ${nf(Math.min(100, (jb.cost || 0) / cap * 100), 0)} %`, `<i class="sx-bar"><i style="width:${Math.min(100, (jb.cost || 0) / cap * 100)}%"></i></i>`)}
+      ${kpiBox('Titel', `${nh}<small> / ${ib.n}</small>`, 'im Depot / Plätze')}
+      ${so ? kpiBox('Stopp-Abstand', `<span class="${so[1].near ? 'neg' : ''}">${pctS(so[1].dd, 0)}</span>`, `${esc(shortName(so[0]))}, Stopp bei −${stopPct()} %`) : kpiBox('Im Aufwärtstrend', `${b.trend ?? '–'}<small> / ${b.n ?? '–'}</small>`, b.n ? `${nf(b.trend / b.n * 100, 0)} % der Auswahl` : '')}
+      ${fgKpi(fg)}
+      ${kpiBox('Nächste Prüfung', meTxt(), 'zum Monatsende')}</div>`;
   const chart = has ? `<div class="sx-charthead"><h3>Wertentwicklung</h3>${seg('jkr', jkRanges(), jkRange())}</div><div class="chart" id="ch-jk"></div><div id="lg-jk"></div>` : '';
-  return `<section class="card span12 sx-top"><div class="sx-row"><div><div class="eyebrow">Depot Momentum · Stand ${stamp}</div>${lead}</div>
+  return `<section class="card span12 sx-top"><div class="sx-row"><div><div class="eyebrow">Dein Depot ${esc(depName(STRAT_DEP))} · Stand ${stamp}</div>${lead}</div>
       <span class="sx-status"><i class="sdot ${status[0]}"></i>${esc(status[1])}</span></div>${kpis}${chart}</section>`;
 }
-// Karte 2: Plan – Ideal-Depot als Ziel je Titel mit Bestand und Wort deiner Regel, daneben die nächsten Schritte
-function planCard(ib) {
-  const jh = jakobHeld(), st = stratState(ib), keys = [...new Set([...ib.items.map(x => x.key), ...Object.keys(jh)])];
-  const m = S.bt && S.bt.rule === RULE_V ? btMain(S.bt) : null;
-  const meta = `Ideal-Depot: ${ib.items.length} Titel · je ${ib.items.length ? eur(ib.items[0].eur, 0) : '–'} · ${nf(ib.share * 100, 0)} % investiert${ib.reserve >= 0.005 ? ' · ' + eur(ib.base * ib.reserve, 0) + ' Reserve' : ''}${m ? ` · im Backtest ${pctS(m.cagr, 0)} pro Jahr, Rückgang ${pctS(m.dd, 0)}` : ''}`;
+// Was jetzt zu tun ist: die Schritte aus stratSteps, oben in einem Satz
+function momTodoCard(ib) {
+  const jh = jakobHeld(), keys = [...new Set([...ib.items.map(x => x.key), ...Object.keys(jh)])], ws = keys.map(k => (ruleOf(k) || {}).word).filter(Boolean);
+  const n = w => ws.filter(x => x === w).length;
+  const parts = [n('Kaufen') && `${n('Kaufen')} Titel kaufen`, n('Nachkaufen') && `${n('Nachkaufen')} aufstocken`, n('Verkaufen') && `${n('Verkaufen')} verkaufen`].filter(Boolean);
+  return todoCard(parts.length ? `Bis zum Monatsende (${meTxt()}): ${parts.join(', ')}.` : `Nichts zu tun bis zum Monatsende (${meTxt()}).`, stratSteps(ib));
+}
+// Positionen und Ziel: Ziel = die n stärksten im Aufwärtstrend (gehaltene bis Platz n + 2), daneben dein Bestand
+function momPosCard(ib) {
+  const jh = jakobHeld(), keys = [...new Set([...ib.items.map(x => x.key), ...Object.keys(jh)])], st = stratState(ib);
   const rows = keys.map(k => {
-    const it = ib.items.find(x => x.key === k), h = jh[k], r = ruleOf(k) || {}, sr = scrRow(k) || {}, show = h && h.via ? h.via[0] : k;
-    const v = h ? h.value : 0, tgt = it ? it.eur : 0, fill = tgt ? Math.min(1, v / tgt) : 1;
-    const pnl = h && h.cost ? (h.value / h.cost - 1) * 100 : null, day = h && h.dayEur != null && h.value - h.dayEur > 0 ? h.dayEur / (h.value - h.dayEur) * 100 : null;
-    const sub = [sr.market ? 'Länder-ETF' : sr.sector, it ? `Rang ${it.rank}` : sr.rank ? `Rang ${sr.rank}` : sr.member === false ? 'nicht in der Auswahl' : 'kein Aufwärtstrend'].filter(Boolean).join(' · ');
-    return `<button class="sx-prow" data-act="open" data-key="${esc(show)}">${rsBadge(sr.rs != null ? sr : null)}${logo(show)}
-      <span class="sx-pn"><b>${esc(shortName(k))}</b><small class="d">${esc(sub)}</small><small class="m">${r.word ? `<span class="rw ${r.cls}">${r.word}</span> · ` : ''}${h ? `<span class="${sign(day)}">${pctS(day, 1)}</span> heute` : esc(sub)}</small></span>
-      <span class="sx-pw">${r.word ? `<span class="chip ${r.cls}" title="${esc((r.why || []).join(' · '))}">${r.word}</span>` : ''}</span>
-      <span class="sx-pc num ${sign(day)}">${h ? pctS(day, 1) : '–'}</span><span class="sx-pc num ${sign(pnl)}">${h ? pctS(pnl, 1) : '–'}</span>
-      <span class="sx-pv num"><b>${h ? eur(v, 0) : 'offen'}</b><small class="d">${tgt ? 'Ziel ' + eur(tgt, 0) : 'kein Ziel'}</small><small class="m">${h ? `<span class="${sign(pnl)}">${pctS(pnl, 1)}</span> seit Kauf` : tgt ? 'Ziel ' + eur(tgt, 0) : ''}</small><i class="sx-bar${it ? '' : ' off'}"><i style="width:${fill * 100}%"></i></i></span></button>`;
+    const it = ib.items.find(x => x.key === k), h = jh[k], r = ruleOf(k) || {}, sr = scrRow(k) || {};
+    const sub = [sr.market ? 'Länder-ETF' : sr.sector, it ? `Platz ${it.rank}` : sr.rank ? `Platz ${sr.rank}` : sr.member === false ? 'nicht in der Auswahl' : 'kein Aufwärtstrend'].filter(Boolean).join(' · ');
+    return posRow({key: k, show: h && h.via ? h.via[0] : k, badge: rsBadge(sr.rs != null ? sr : null), sub, word: r.word, cls: r.cls, why: (r.why || []).join(' · '),
+      amt: r.word === 'Kaufen' || r.word === 'Nachkaufen' ? r.eur : 0, h, tgt: it ? it.eur : 0});
   }).join('');
-  const done = ib.items.filter(x => jh[x.key]).length;
-  const alloc = ib.items.length ? `<div class="sx-alloc" role="img" aria-label="${done} von ${ib.items.length} Titeln gekauft">${ib.items.map(it => `<i title="${esc(shortName(it.key))}: ${eur((jh[it.key] || {}).value || 0, 0)} von ${eur(it.eur, 0)}"><b style="width:${Math.min(100, ((jh[it.key] || {}).value || 0) / it.eur * 100)}%"></b></i>`).join('')}${ib.reserve >= 0.005 ? `<i class="res" style="flex:${ib.reserve / (ib.items[0].w || 1)}" title="Reserve ${nf(ib.reserve * 100, 0)} %"></i>` : ''}</div>
-    <div class="sx-allocl"><span>${done} von ${ib.items.length} Titeln im Depot</span><span>je Feld ein Titel, gefüllt = Bestand am Ziel</span></div>` : '';
-  const steps = stratSteps(ib);
-  return `<section class="card span12 sx-plan"><div class="sx-cols"><div class="sx-main">
-      <div class="head"><div><h2>Plan</h2><p class="sub">${esc(meta)}</p></div><span class="sx-mode"><i class="sdot ${st[0]}"></i>${esc(st[1])}</span></div>
-      <p class="sx-lead">${esc(st[2])}</p>${alloc}
-      ${keys.length ? `<div class="sx-th"><span>Titel</span><span>Deine Regel</span><span class="r">Heute</span><span class="r">Seit Kauf</span><span class="r">Bestand / Ziel</span></div><div class="sx-plist">${rows}</div>`
-        : '<p class="empty">Gerade leer: kein Titel im Aufwärtstrend vorn. Das Geld bleibt Reserve.</p>'}</div>
-    <div class="sx-side"><h3>Nächste Schritte</h3><ol class="steps">${steps.map((x, i) => `<li><span class="sn">${i + 1}</span><div><div class="sh2"><b>${x[0]}</b>${x[1] ? `<span>${x[1]}</span>` : ''}</div>${x[2]}</div></li>`).join('')}</ol></div></div></section>`;
+  const per = ib.items.length ? ib.items[0].eur : 0, has = Object.keys(jh).length > 0;
+  const alloc = allocBar(ib.items.map(it => ({label: shortName(it.key), have: (jh[it.key] || {}).value || 0, tgt: it.eur})), ib.reserve, (ib.items[0] || {}).w);
+  return posCard({has, alloc, rows, lead: st[0] === 'warn' ? st[2] : '',
+    sub: `Ziel: die ${ib.n} stärksten Aktien im Aufwärtstrend, je ${eur(per, 0)}${ib.reserve >= 0.005 ? ` · ${eur(ib.base * ib.reserve, 0)} Reserve` : ''} · gehalten wird bis Platz ${ib.keep}`,
+    empty: 'Gerade leer: kein Titel im Aufwärtstrend vorn. Das Geld bleibt Reserve.',
+    legend: '<span class="sx-dk">Zahl links: Stärke 1 bis 99 (99 = am stärksten). </span>Platz: Rang unter den Aktien im Aufwärtstrend. Ziel: Betrag, den die Regel für den Titel vorsieht. Tippe auf einen Titel für Details. Keine Anlageberatung.'});
 }
 // Karte 3: Lage – Prüfungen links, Hinweise rechts. Hinweise nach Art: Info, Deine Regel, Warnung, Handeln
 function evLevel(e) {
@@ -984,25 +1031,29 @@ function evLevel(e) {
   return ['info', 'Info'];
 }
 function lageCard(ib) {
-  const has = Object.keys(jakobHeld()).length, ck = has ? stratChecks(ib) : null, sc = S.screen || {}, ev = (sc.rule === RULE_V ? sc.events || [] : []).slice(0, 12);
+  const has = Object.keys(jakobHeld()).length, ck = has ? stratChecks(ib) : null, sc = S.screen || {};
+  // Meldungen anderer Depots (bis 30.11.2026 rechnete die Strategie für das Depot Jakob) und alte Namen ausblenden bzw. umbenennen
+  const ev = (sc.rule === RULE_V ? sc.events || [] : []).filter(e => !/^depot:/.test(e.key) || e.key === 'depot:' + STRAT_DEP).slice(0, 6)
+    .map(e => Object.assign({}, e, {symbol: e.symbol === 'Ideal-Depot' ? 'Musterdepot' : e.symbol, text: String(e.text || '').replace(/Ideal-Depot/g, 'Musterdepot')}));
   const evRow = e => { const [cls, lbl] = evLevel(e), own = /^(fg|depot|ideal):/.test(e.key);
     return `<${own ? 'div' : `button data-act="${D(e.key).hist ? 'open' : 'scx'}" data-key="${esc(e.key)}"`} class="sx-ev"><div class="sx-evh"><span class="sx-lvl ${cls}">${lbl}</span>${own ? `<b>${esc(e.symbol)}</b>` : tag(e.key)}<span class="sx-evd">${dateDe(e.day)}${e.important ? ' · Push' : ''}</span></div><p>${esc(e.text)}</p></${own ? 'div' : 'button'}>`; };
-  const checks = ck ? ruleRows(ck.chk.map(([state, title, text]) => ({state, title, text})))
-    : '<p class="empty">Sobald Käufe im Depot Momentum stehen, prüft die App hier Stopp, Aufwärtstrend und Rang.</p>';
-  return `<section class="card span12 sx-lage"><div class="sx-cols"><div class="sx-main"><h3>Hat sich Grundlegendes geändert?</h3>${checks}
-      <p class="hint">Rechnet alle 15 Minuten mit aktuellen Kursen neu. Gehandelt wird zum Monatsende, nur der Stopp gilt sofort.</p></div>
-    <div class="sx-side"><h3>Hinweise</h3>${ev.length ? `<div class="sx-evs">${ev.slice(0, 6).map(evRow).join('')}</div>` : '<p class="empty">Noch keine Hinweise.</p>'}
-      <p class="hint">Die letzten Meldungen, Push markiert. Keine Anlageberatung.</p></div></div></section>`;
+  const meld = `<h3>Letzte Meldungen</h3>${ev.length ? `<div class="sx-evs">${ev.map(evRow).join('')}</div>` : '<p class="empty">Noch keine Meldungen.</p>'}
+      <p class="hint">Mit „Push“ markiert, was als Nachricht aufs Handy kam. Keine Anlageberatung.</p>`;
+  if (!ck) return `<section class="card span12 sx-lage">${meld}</section>`;
+  const checks = ruleRows(ck.chk.map(([state, title, text]) => ({state, title, text})));
+  return `<section class="card span12 sx-lage"><div class="sx-cols"><div class="sx-main"><h3>Prüfung deiner Titel</h3>${checks}
+      <p class="hint">Rechnet alle 15 Minuten mit aktuellen Kursen neu. Gehandelt wird zum Monatsende${stopPct() ? ', nur der Stopp gilt sofort' : ''}.</p></div>
+    <div class="sx-side">${meld}</div></div></section>`;
 }
 // Reiter der Strategie: Name und darunter, was dort steht
 function stratNav(v, open) {
   const b = (S.screen || {}).breadth || {};
-  const meta = {Heute: 'Lage und Plan', Regeln: 'Kauf und Verkauf erklärt', Kandidaten: b.trend ? `${b.trend} im Aufwärtstrend` : 'die stärksten Titel', Backtest: '10 Jahre, mit deiner Vorlage', Profil: open ? `${open} ${open === 1 ? 'Frage' : 'Fragen'} offen` : 'Antworten und Regeln'};
+  const meta = {Heute: 'Was zu tun ist', Kandidaten: b.trend ? `${b.trend} im Aufwärtstrend` : 'die stärksten Titel', Regeln: 'So wählt die Strategie', Backtest: '10 Jahre zurückgerechnet', Profil: open ? `${open} ${open === 1 ? 'Frage' : 'Fragen'} offen` : 'Deine Antworten'};
   return `<nav class="sx-tabs" role="tablist">${SV.map(x => `<button role="tab" aria-selected="${x === v}" data-act="sv" data-v="${x}" class="${x === v ? 'on' : ''}"><b>${x}</b><small>${esc(meta[x])}</small></button>`).join('')}</nav>`;
 }
 /* ---------------------------------------------------------------- Reiter „Regeln“ (Jakobs Wunsch vom 25.11.2026)
    So funktioniert deine Strategie: Ablauf (an jedem Tag der Stopp, zum Monatsende Trend und Rang) und ein Beispiel mit echten
-   Kursen, wann das Ideal-Depot gekauft und verkauft hat (ruleSim in app.js, Diagramm #ch-rule). */
+   Kursen, wann das Musterdepot gekauft und verkauft hat (ruleSim in app.js, Diagramm #ch-rule). */
 function ruleFlowCard(key) {
   const ib = idealBook() || {n: 7}, r = key ? scrRow(key) : null, so = key && jakobHeld()[key] ? stopOf(key) : null, stop = stopPct();
   const out = (cls, w, t) => `<span class="rf-out ${cls}"><b>${w}</b>${t ? `<small>${t}</small>` : ''}</span>`;
@@ -1039,19 +1090,19 @@ function ruleExCard(key) {
   if (!key) return '';
   const sim = S._rsim = ruleSim(key), ks = ruleKeys();
   const pick = `<div class="seg rf-pick">${ks.map(k => `<button data-act="rsk" data-v="${esc(k)}" class="${k === key ? 'on' : ''}">${esc(shortName(k))}</button>`).join('')}</div>`;
-  if (!sim) return card('Am Beispiel', 'Wann das Ideal-Depot gekauft und verkauft hat', pick + '<p class="empty" style="margin-top:12px">Für diesen Titel gibt es noch zu wenig Kursverlauf.</p>', '', 'span12');
+  if (!sim) return card('Am Beispiel', 'Wann das Musterdepot gekauft und verkauft hat', pick + '<p class="empty" style="margin-top:12px">Für diesen Titel gibt es noch zu wenig Kursverlauf.</p>', '', 'span12');
   const cur = showCur(key), buys = sim.trades.filter(t => t.t === 'buy').length, sells = sim.trades.length - buys, from = dateDe(dayIso(sim.d[0]));
   const sw = (cls, t) => `<span><i class="rf-sw ${cls}"></i>${t}</span>`;
-  const leg = `<div class="legend rf-leg">${sw('on', 'Aufwärtstrend')}${sw('px', 'Kurs')}${sw('m50', '50-Tage-Linie')}${sw('m200', '200-Tage-Linie')}${sw('buy', 'Kauf')}${sw('sell', 'Verkauf')}${sw('hd', 'Im Ideal-Depot')}</div>`;
+  const leg = `<div class="legend rf-leg">${sw('on', 'Aufwärtstrend')}${sw('px', 'Kurs')}${sw('m50', '50-Tage-Linie')}${sw('m200', '200-Tage-Linie')}${sw('buy', 'Kauf')}${sw('sell', 'Verkauf')}${sw('hd', 'Im Musterdepot')}</div>`;
   const kpi = (l, v, n, cls = '') => `<div class="sx-kpi"><span>${l}</span><b class="num ${cls}">${v}</b>${n ? `<small>${n}</small>` : ''}</div>`;
-  const kpis = `<div class="sx-kpis rf-kpis">${kpi('Im Ideal-Depot', pctS(sim.rule, 0), 'nur dieser Titel', sign(sim.rule))}${kpi('Immer gehalten', pctS(sim.hold, 0), 'zum Vergleich', sign(sim.hold))}
+  const kpis = `<div class="sx-kpis rf-kpis">${kpi('Im Musterdepot', pctS(sim.rule, 0), 'nur dieser Titel', sign(sim.rule))}${kpi('Immer gehalten', pctS(sim.hold, 0), 'zum Vergleich', sign(sim.hold))}
     ${kpi('Gehalten', nf(sim.inv, 0) + ' %', 'der Zeit')}${kpi('Käufe / Verkäufe', `${buys}<small> / ${sells}</small>`, 'seit ' + from)}</div>`;
   const tr = sim.trades.slice().reverse().map(t => `<div class="rf-tr"><span class="rf-mk ${t.t}" aria-hidden="true"></span><span class="num rf-trd">${dateDe(dayIso(t.day))}</span><b>${t.t === 'buy' ? 'Kauf' : 'Verkauf'}</b><span class="num rf-trp">${money(t.px, cur)}</span><small>${esc(t.why)}</small></div>`).join('');
-  const now = `${sim.now.held ? 'Heute im Ideal-Depot' : 'Heute nicht im Ideal-Depot'}: ${sim.now.st === 'on' ? 'Aufwärtstrend' : sim.now.st === 'down' ? 'Kurs unter der 200-Tage-Linie' : 'kein Aufwärtstrend'}${sim.now.rank ? `, Rang ${sim.now.rank}` : ''}.`;
-  return `<section class="card span12 rfx"><div class="head"><div><h2>Am Beispiel: wann gekauft und verkauft wird</h2><p class="sub">${esc(shortName(key))} im Ideal-Depot seit ${from}, Prüfung zum Monatsende und Stopp wie oben</p></div></div>
+  const now = `${sim.now.held ? 'Heute im Musterdepot' : 'Heute nicht im Musterdepot'}: ${sim.now.st === 'on' ? 'Aufwärtstrend' : sim.now.st === 'down' ? 'Kurs unter der 200-Tage-Linie' : 'kein Aufwärtstrend'}${sim.now.rank ? `, Rang ${sim.now.rank}` : ''}.`;
+  return `<section class="card span12 rfx"><div class="head"><div><h2>Am Beispiel: wann gekauft und verkauft wird</h2><p class="sub">${esc(shortName(key))} im Musterdepot seit ${from}, Prüfung zum Monatsende und Stopp wie oben</p></div></div>
     ${pick}<div class="rf-chart" id="ch-rule"></div>${leg}<p class="rf-now">${esc(now)}</p>${kpis}
-    ${tr ? `<h3 style="margin-top:20px">Käufe und Verkäufe</h3><div class="rf-trs">${tr}</div>` : '<p class="empty" style="margin-top:12px">In diesem Zeitraum hat das Ideal-Depot diesen Titel weder gekauft noch verkauft.</p>'}
-    <p class="hint">Aus dem Ideal-Depot, das die App Tag für Tag nach der Regel führt (zu Beginn mit den Kursen der letzten Monate nachgerechnet, mit der heutigen Auswahl). Ein Titel bekommt nur einen Platz, wenn er unter den stärksten ist; darum kann er im Aufwärtstrend sein und trotzdem fehlen. Vergangene Kurse sagen nichts Sicheres über die Zukunft. Keine Anlageberatung.</p></section>`;
+    ${tr ? `<h3 style="margin-top:20px">Käufe und Verkäufe</h3><div class="rf-trs">${tr}</div>` : '<p class="empty" style="margin-top:12px">In diesem Zeitraum hat das Musterdepot diesen Titel weder gekauft noch verkauft.</p>'}
+    <p class="hint">Aus dem Musterdepot, das die App Tag für Tag nach der Regel führt (zu Beginn mit den Kursen der letzten Monate nachgerechnet, mit der heutigen Auswahl). Ein Titel bekommt nur einen Platz, wenn er unter den stärksten ist; darum kann er im Aufwärtstrend sein und trotzdem fehlen. Vergangene Kurse sagen nichts Sicheres über die Zukunft. Keine Anlageberatung.</p></section>`;
 }
 function drawRuleChart(el, sim) {
   const W = Math.max(300, el.clientWidth), mob = W < 560, H = mob ? 240 : 290, pl = 4, pr = mob ? 50 : 62, pt = 10, pb = 40;
@@ -1075,7 +1126,7 @@ function drawRuleChart(el, sim) {
   const mk = sim.trades.map(t => { const x = sx(t.day), y = sy(t.px), up = t.t === 'buy';
     return `<g class="rf-m ${t.t}"><title>${t.t === 'buy' ? 'Kauf' : 'Verkauf'} am ${dateDe(dayIso(t.day))} zu ${money(t.px, cur)}. ${esc(t.why)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8"/>
       <path d="${up ? `M${(x - 3.6).toFixed(1)},${(y + 2).toFixed(1)}L${x.toFixed(1)},${(y - 2.8).toFixed(1)}L${(x + 3.6).toFixed(1)},${(y + 2).toFixed(1)}Z` : `M${(x - 3.6).toFixed(1)},${(y - 2).toFixed(1)}L${x.toFixed(1)},${(y + 2.8).toFixed(1)}L${(x + 3.6).toFixed(1)},${(y - 2).toFixed(1)}Z`}"/></g>`; }).join('');
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Kurs mit Phasen im Aufwärtstrend, Käufe und Verkäufe des Ideal-Depots">
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Kurs mit Phasen im Aufwärtstrend, Käufe und Verkäufe des Musterdepots">
     ${rect(runs(i => sim.st[i] === 'on'), 'rf-bon', pt, ph)}${yt}
     <path class="rf-l200" d="${path(sim.m200)}"/><path class="rf-l50" d="${path(sim.m50)}"/><path class="rf-lpx" d="${path(sim.px)}"/>
     <rect class="rf-hb" x="${pl}" y="${hy}" width="${W - pl - pr}" height="6" rx="3"/>${rect(runs(i => sim.held[i]), 'rf-hd', hy, 6)}
@@ -1086,7 +1137,7 @@ function drawRuleChart(el, sim) {
   const move = ev => { const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width, day = X0 + (x - pl) / (W - pl - pr) * (X1 - X0);
     let i = bisect(sim.d, day); i = Math.max(0, Math.min(n - 1, i)); if (i < n - 1 && day - sim.d[i] > sim.d[i + 1] - day) i++;
     const cx = sx(sim.d[i]); cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.style.display = '';
-    tip.hidden = false; tip.innerHTML = `<b>${dateDe(dayIso(sim.d[i]))}</b><span>${money(sim.px[i], cur)}</span><span>${ST[sim.st[i]] || ''}</span><span>${sim.held[i] ? 'im Ideal-Depot' : 'nicht im Ideal-Depot'}</span>`;
+    tip.hidden = false; tip.innerHTML = `<b>${dateDe(dayIso(sim.d[i]))}</b><span>${money(sim.px[i], cur)}</span><span>${ST[sim.st[i]] || ''}</span><span>${sim.held[i] ? 'im Musterdepot' : 'nicht im Musterdepot'}</span>`;
     const left = cx / W * r.width; tip.style.left = Math.min(Math.max(0, left - tip.offsetWidth / 2), r.width - tip.offsetWidth) + 'px'; };
   svg.addEventListener('pointermove', move); svg.addEventListener('pointerdown', move);
   svg.addEventListener('pointerleave', () => { cross.style.display = 'none'; tip.hidden = true; });
@@ -1115,24 +1166,24 @@ function ruleCard(key) {
   const S2 = b ? Object.fromEntries(b.strategies.map(x => [x.id, x])) : {}, m = b ? btMain(b) : null;
   const note = !b ? '' : r.word === 'Kaufen' || r.word === 'Halten' ? `Im Backtest brachte die Regel ${pctS(m.cagr, 0)} pro Jahr, der S&P 500 ${pctS((S2.SPY || {}).cagr, 0)}.`
     : r.word === 'Verkaufen' && r.when === 'sofort' && S2.best_stop ? `Im Backtest senkte der Stopp den größten Rückgang von ${pctS(S2.best.dd, 0)} auf ${pctS(S2.best_stop.dd, 0)}.` : '';
-  return card('Deine Regel', `Depot Momentum${r.when ? ' · ' + (r.when === 'sofort' ? 'sofort' : 'zum Monatsende, ' + r.when) : ''}`, `<div class="ratehead"><span class="chip big ${r.cls}">${r.word}</span><div class="ratemain">${r.eur ? `<div class="ratelabel num">${eur(r.eur, 0)}</div>` : ''}
-    <div class="muted small">${held ? 'Im Depot Momentum: ' + eur(held.value, 0) : 'Nicht im Depot Momentum'}${it ? ' · Ziel im Ideal-Depot ' + eur(it.eur, 0) : ''}</div></div></div>
+  return card(`Depot ${esc(depName(STRAT_DEP))}`, `Wachstums-Momentum${r.when ? ' · ' + (r.when === 'sofort' ? 'sofort' : 'zum Monatsende, ' + r.when) : ''}`, `<div class="ratehead"><span class="chip big ${r.cls}">${r.word}</span><div class="ratemain">${r.eur ? `<div class="ratelabel num">${eur(r.eur, 0)}</div>` : ''}
+    <div class="muted small">${held ? 'Im Depot Momentum: ' + eur(held.value, 0) : 'Nicht im Depot Momentum'}${it ? ' · Ziel ' + eur(it.eur, 0) : ''}</div></div></div>
     <ul class="dots" style="margin-top:10px">${r.why.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${note ? `<p class="small muted" style="margin:6px 0 0">${esc(note)}</p>` : ''}
     <p class="tiny muted" style="margin:8px 0 0">Was deine Regeln sagen, keine Empfehlung. Keine Anlageberatung.</p>`);
 }
 // Strategie in fünf Bereichen (Jakobs Wunsch vom 22.11.2026: übersichtlicher): Heute, Regeln, Kandidaten, Backtest, Profil
-const SV = ['Heute', 'Regeln', 'Kandidaten', 'Backtest', 'Profil'];
+const SV = ['Heute', 'Kandidaten', 'Regeln', 'Backtest', 'Profil'];
 try { S.sv = localStorage.getItem('depot_sv') || 'Heute'; } catch (e) { S.sv = 'Heute'; }
 function vStrat(c) {
   const pr = prof();
-  if (!pr.answers) return `<div class="grid">${card('Deine Strategie', 'Noch kein Profil', `<p class="body">Beantworte ein paar Fragen. Danach rechnet die App dein Ideal-Depot nach Wachstums-Momentum und prüft dein Depot gegen deine Regeln.</p>
+  if (!pr.answers) return `<div class="grid">${card('Deine Strategie', 'Noch kein Profil', `<p class="body">Beantworte ein paar Fragen. Danach rechnet die App das Ziel nach Wachstums-Momentum und prüft dein Depot gegen deine Regeln.</p>
     <div class="btnrow"><button class="btn" data-act="startprof">Profil anlegen</button></div>`)}</div>`;
   if (S.bt === undefined) setTimeout(loadBacktest, 0);   // für den Backtest-Hinweis im Plan und in der Detailansicht
   const v = SV.includes(S.sv) ? S.sv : 'Heute', open = QUESTIONS.filter(q => ansOf(q.id) == null).length;
   const nav = stratNav(v, open), ib = idealBook();
   let body;
-  if (!ib && v !== 'Profil' && v !== 'Backtest') body = card('Strategie', 'Wachstums-Momentum', '<p class="empty">Das Ideal-Depot nach der neuen Regel kommt mit dem nächsten Tageslauf.</p>', '', 'span12');
-  else if (v === 'Regeln') { const ks = ruleKeys();   // Vorgabe: der Titel, mit dem das Ideal-Depot am meisten gehandelt hat
+  if (!ib && v !== 'Profil' && v !== 'Backtest') body = card('Strategie', 'Wachstums-Momentum', '<p class="empty">Der Plan nach der Regel kommt mit dem nächsten Tageslauf.</p>', '', 'span12');
+  else if (v === 'Regeln') { const ks = ruleKeys();   // Vorgabe: der Titel, mit dem das Musterdepot am meisten gehandelt hat
     if (!ks.includes(S.rsk)) S.rsk = ks.map(k => [k, (ruleSim(k) || {trades: []}).trades.length]).sort((a, b) => b[1] - a[1]).map(x => x[0])[0];
     body = ruleFlowCard(S.rsk) + ruleExCard(S.rsk) + howCard(); }
   else if (v === 'Kandidaten') body = candCard();
@@ -1143,36 +1194,47 @@ function vStrat(c) {
       ${sum.t.length ? `<details class="qdone"><summary>Spannungen in deinem Profil (${sum.t.length})</summary><div class="rules">${sum.t.map(t => `<div class="rule">${stIcon('warn')}<div class="x">${esc(t)}</div></div>`).join('')}</div></details>` : ''}
       ${pr.text ? `<details class="qdone"><summary>Dein Profil im Wortlaut</summary><p class="body small">${esc(pr.text)}</p></details>` : ''}`, '', 'span7')
       + questionsCard() + checkCard() + guardCard() + playCard(); }
-  else body = stratTop(ib) + planCard(ib) + momPaperCard() + lageCard(ib) + `<button class="card span12 sx-link" data-act="sv" data-v="Regeln"><div><h2>So funktioniert deine Strategie</h2><p class="sub">Ablauf und Beispiel: wann gekauft, wann verkauft wird</p></div><span class="chev"></span></button>`;
+  else body = stratTop(ib) + momTodoCard(ib) + momPosCard(ib) + lageCard(ib) + momPaperCard(ib) + linkCard('sv', 'Regeln', 'So funktioniert Wachstums-Momentum', 'Ablauf und Beispiel: wann gekauft und wann verkauft wird');
   return `<div class="strat">${nav}<div class="g12">${body}</div>${v === 'Heute' ? '' : '<p class="hint" style="margin-top:14px">Regelbasierte Auswahl nach deinen eigenen Angaben, nur für das Depot Momentum. Keine Anlageberatung.</p>'}</div>`;
 }
 /* ---------------------------------------------------------------- Zwei Strategien (Jakobs Wunsch vom 30.11.2026)
    Oben die Auswahl Wachstums-Momentum oder KI-Strategie (S.st2, nur localStorage), darunter die Seite der Strategie.
-   Beide mit Ideal-Depot von 5.000 € auf Papier ab dem 30.11.2026 (momBook, kiBook in app.js). */
+   Je Strategie dein Depot und ein Musterdepot mit 5.000 € auf Papier ab dem 30.11.2026 (momBook, kiBook in app.js). */
 try { S.st2 = localStorage.getItem('depot_st2') || 'mom'; } catch (e) { S.st2 = 'mom'; }
 try { S.kv = localStorage.getItem('depot_kv') || 'Heute'; } catch (e) { S.kv = 'Heute'; }
 function stratSwitch() {
-  const one = (id, name, desc, b) => { const chg = b ? b.chg : 0;
-    return `<button class="sw2-card ${S.st2 === id ? 'on' : ''}" data-act="st2" data-v="${id}" aria-pressed="${S.st2 === id}">
-      <span class="sw2-name">${name}</span><span class="sw2-desc">${desc}</span>
-      <span class="sw2-val num">${eur(b ? b.value : PAPER_BASE, 0)}</span><span class="sw2-chg num ${sign(chg)}">${b && b.note ? b.note : `${pctS(chg, 1)} seit ${dateDe(PAPER_START)} · Ideal-Depot`}</span></button>`; };
-  const kd = kiDepBook(), kb = kd ? {value: kd.value, chg: kd.pnlPct, note: `${pctS(kd.pnlPct, 1)} seit Kauf · ${eur(kd.cost, 0)} von ${eur(kd.cap, 0)} angelegt`} : kiBook();
-  return `<div class="sw2" role="group" aria-label="Strategie wählen">${one('mom', 'Wachstums-Momentum', 'Die 5 stärksten Aktien weltweit im Aufwärtstrend. Gilt für das Depot Momentum.', momBook())}
-    ${one('ki', 'KI-Strategie', 'Bis zu 7 Titel aus KI und Halbleitern nach Passung. Gilt für das Depot Jakob.', kb)}</div>`;
+  const jb = jakobBook(), mh = jb.held.some(p => p.value > 0), cap = +ansOf('capital') || 5000, kd = kiDepBook();
+  const book = (lbl, val, note, cls = '') => `<span class="sw2-b"><small>${lbl}</small><b class="num">${val}</b><em class="num ${cls}">${note}</em></span>`;
+  const paper = b => book('Musterdepot', eur(b ? b.value : PAPER_BASE, 0), `${pctS(b ? b.chg : 0, 1)} seit ${ddmm(PAPER_START)}`, sign(b ? b.chg : 0));
+  const one = (id, name, desc, real, pap) => `<button class="sw2-card ${S.st2 === id ? 'on' : ''}" data-act="st2" data-v="${id}" aria-pressed="${S.st2 === id}">
+      <span class="sw2-name">${name}</span><span class="sw2-desc">${desc}</span><span class="sw2-books">${real}${pap}</span></button>`;
+  const mReal = mh ? book('Depot ' + esc(depName(STRAT_DEP)), eur(jb.value, 0), `${pctS(jb.pnlPct, 1)} seit Kauf`, sign(jb.pnl)) : book('Depot ' + esc(depName(STRAT_DEP)), 'leer', `Start mit ${eur(cap, 0)}`);
+  const kReal = kd ? book('Depot ' + esc(depName(KI_DEP)), eur(kd.value, 0), `${pctS(kd.pnlPct, 1)} seit Kauf`, sign(kd.pnl)) : book('Depot ' + esc(depName(KI_DEP)), 'leer', `Start mit ${eur(KI_CAP, 0)}`);
+  return `<div class="sw2" role="group" aria-label="Strategie wählen">${one('mom', 'Wachstums-Momentum', `Die ${nSlots()} stärksten Aktien weltweit im Aufwärtstrend`, mReal, paper(momBook()))}
+    ${one('ki', 'KI-Strategie', 'Bis zu 7 Aktien aus KI und Halbleitern nach Passung', kReal, paper(kiBook()))}</div>`;
 }
 function vStrategies(c) { return stratSwitch() + (S.st2 === 'ki' ? vKi(c) : vStrat(c)); }
 
-// Ideal-Depot Wachstums-Momentum mit 5.000 € (Modell der Regel, ab dem 30.11.2026 hochgerechnet)
-function momPaperCard() {
+// Musterdepot Wachstums-Momentum: das Modell der Regel (screen.json → ideal), ab dem 30.11.2026 mit 5.000 € gezählt. Rechts, was
+// sich zum Monatsende ändert, wenn die Plätze so bleiben (gleiche Rechnung wie idealBook: gehalten bis Platz n + 2, dann die stärksten).
+function momSwap(ib) {
+  const sc = S.screen || {}, model = ((sc.ideal || {}).model || []).map(x => x.key);
+  if (!model.length) return null;
+  const kept = model.filter(k => { const r = scrRow(k); return r && r.member && r.rank && r.rank <= ib.keep; });
+  const add = (sc.ranked || []).filter(k => stratKey(k) === k && !kept.includes(k)).slice(0, Math.max(0, ib.n - kept.length));
+  return {out: model.filter(k => !kept.includes(k)), add};
+}
+function momPaperCard(ib) {
   const b = momBook();
   if (!b) return '';
-  const rows = b.items.map(x => ({key: x.key, x}));
-  const cols = [
-    {id: 'name', label: 'Titel', cls: 'c-name', sort: r => shortName(r.key).toLowerCase(), html: r => nameCell(r.key, `im Modell seit ${dateDe(new Date(r.x.since * DAY).toISOString())}`)},
-    {id: 'rank', label: 'Platz', cls: 'r', num: true, sort: r => (scrRow(r.key) || {}).rank || 999, html: r => { const s = scrRow(r.key) || {}; return s.rank ? `<span class="num">${s.rank}</span>` : '<span class="ts">–</span>'; }},
-    {id: 'val', label: 'Wert', cls: 'r', num: true, sort: r => r.x.value, html: r => `<div class="num tn">${eur(r.x.value, 0)}</div><div class="ts num">${nf(r.x.value / b.value * 100, 1)} %</div>`}];
-  return card('Ideal-Depot mit 5.000 €', `Modell nach deiner Regel · Start ${dateDe(PAPER_START)} · ${eur(b.value, 0)} (${pctS(b.chg, 1)}) · Stand Schlusskurs`,
-    tbl('mompaper', cols, rows, ['val', -1]) + `<p class="hint">Das Modell kauft und verkauft genau nach der Regel, ohne echtes Geld. Neue Titel kommen zum Monatsende dazu. ${b.cash >= 1 ? 'Reserve ' + eur(b.cash, 0) + '. ' : ''}Keine Anlageberatung.</p>`, '', 'span12');
+  const sw = momSwap(ib), tot = b.value || 1;
+  const rows = b.items.slice().sort((a, c) => c.value - a.value).map(x => { const r = scrRow(x.key) || {};
+    return {key: x.key, sub: `gekauft ${ddmm(dayIso(x.since))} · ${r.rank ? 'Platz ' + r.rank : r.member === false ? 'nicht in der Auswahl' : 'kein Aufwärtstrend'}`, value: x.value, pct: x.value / tot * 100}; });
+  const kpis = `<div class="sx-kpis">${kpiBox('Wert', eur(b.value, 0), 'Stand Schlusskurs')}${kpiBox('Seit Start', `<span class="${sign(b.chg)}">${pctS(b.chg, 1)}</span>`, 'seit ' + dateDe(PAPER_START))}
+      ${kpiBox('Titel', `${b.items.length}<small> / ${ib.n}</small>`, `gehalten bis Platz ${ib.keep}`)}${kpiBox('Reserve', eur(Math.max(0, b.cash), 0), 'nicht angelegt')}</div>`;
+  const lead = `Die Regel ohne echtes Geld, gezählt ab dem ${dateDe(PAPER_START)} mit ${eur(PAPER_BASE, 0)}: So siehst du, wie die Strategie selbst läuft, und kannst sie fair mit der KI-Strategie vergleichen. Es tauscht nur zum Monatsende und behält einen Titel bis Platz ${ib.keep}. Darum hält es noch Käufe aus früheren Monaten, während dein Depot oben neu mit den ${ib.n} stärksten von heute startet.`;
+  const side = sw ? swapBox(`Stand jetzt, wenn die Plätze so bleiben. Entschieden wird mit den Schlusskursen am ${meTxt()}.`, sw.out, sw.add) : '';
+  return paperCard({title: 'Musterdepot', sub: `Wachstums-Momentum · ${eur(PAPER_BASE, 0)} auf Papier seit ${dateDe(PAPER_START)}`, lead, kpis, rows, side});
 }
 
 const KV = ['Heute', 'Kandidaten', 'Regeln'];
@@ -1182,12 +1244,14 @@ const kiMom = m => { const x = {on: ['good', 'Signal an'], fade: ['warn', 'läss
 const kiFit = r => r.fit == null ? '<span class="ts">–</span>' : `<div class="num"><b>${r.fit}</b><small class="ts"> / 100</small></div>${meter(Math.max(1, Math.round(r.fit / 10)))}`;
 function vKi(c) {
   const k = S.ki;
-  if (!k || !k.list) return `<div class="g12">${card('KI-Strategie', 'Noch keine Daten', '<p class="empty">Die KI-Strategie rechnet mit dem nächsten Tageslauf (früh am Morgen). Danach stehen hier Ideal-Depot, Kandidaten und Regeln.</p>', '', 'span12')}</div>`;
-  const v = KV.includes(S.kv) ? S.kv : 'Heute';
-  const meta = {Heute: 'Ideal-Depot und Lage', Kandidaten: `${k.list.filter(r => r.fit != null).length} Titel nach Passung`, Regeln: 'So wählt die Strategie'};
+  if (!k || !k.list) return `<div class="g12">${card('KI-Strategie', 'Noch keine Daten', '<p class="empty">Die KI-Strategie rechnet mit dem nächsten Tageslauf. Danach stehen hier dein Depot, das Musterdepot, Kandidaten und Regeln.</p>', '', 'span12')}</div>`;
+  const v = KV.includes(S.kv) ? S.kv : 'Heute', has = !!kiDepBook();
+  const meta = {Heute: 'Was zu tun ist', Kandidaten: `${k.list.filter(r => r.fit != null).length} Titel nach Passung`, Regeln: 'So wählt die Strategie'};
   const nav = `<nav class="sx-tabs" role="tablist">${KV.map(x => `<button role="tab" aria-selected="${x === v}" data-act="kv" data-v="${x}" class="${x === v ? 'on' : ''}"><b>${x}</b><small>${esc(meta[x])}</small></button>`).join('')}</nav>`;
-  const body = v === 'Kandidaten' ? kiCandCard() + kiWhyCard() : v === 'Regeln' ? kiRulesCard() + kiCompareCard() : kiTop() + kiDepCard() + kiLageCard() + kiBookCard() + kiTradesCard();
-  return `<div class="strat">${nav}<div class="g12">${body}</div><p class="hint" style="margin-top:14px">KI-Strategie: gilt für das Depot Jakob, dazu ein Ideal-Depot auf Papier mit 5.000 €. Regelbasierte Faustregel, keine Anlageberatung.</p></div>`;
+  const body = v === 'Kandidaten' ? kiCandCard() + kiWhyCard() : v === 'Regeln' ? kiRulesCard() + kiCompareCard()
+    : has ? kiTop() + kiTodoCard() + kiPosCard() + kiLageCard() + kiPaperCard() + linkCard('kv', 'Regeln', 'So funktioniert die KI-Strategie', 'Auswahl, Passung, Ausnahmen und Verkauf erklärt')
+    : kiTop() + kiLageCard() + kiPaperCard();
+  return `<div class="strat">${nav}<div class="g12">${body}</div><p class="hint" style="margin-top:14px">KI-Strategie: gilt für das Depot ${esc(depName(KI_DEP))}; das Musterdepot rechnet dieselbe Regel mit ${eur(PAPER_BASE, 0)} auf Papier. Regelbasierte Faustregel, keine Anlageberatung.</p></div>`;
 }
 function kiState() {
   const ib = (S.ki || {}).ideal || {};
@@ -1203,27 +1267,26 @@ function kiTop() {
       ${kpi('Reserve', b ? eur(Math.max(0, b.cash), 0) : '–', ib.share < 1 ? `${nf((1 - ib.share) * 100, 0)} % nach Marktfilter` : 'voll investiert')}
       ${kpi('Stimmung', `<span class="${fg != null && fg < FEAR ? 'neg' : ''}">${fg ?? '–'}</span>`, fg == null ? '' : fg < FEAR ? 'extreme Angst' : fg < 45 ? 'Angst' : fg <= 55 ? 'neutral' : 'Gier')}
       ${kpi('Halbleiter', `<span class="${se.from_high <= -20 ? 'neg' : ''}">${pctS(se.from_high, 0)}</span>`, 'vom Hoch (SOXX)')}
-      ${kpi('Umschichtung', meTxt(), 'zum Monatsende')}</div>`;
+      ${kpi('Nächste Prüfung', meTxt(), 'zum Monatsende')}</div>`;
   const lead = b ? `<div class="sx-val num">${eur(b.value, 0)}</div><div class="sx-chgs"><span class="num ${sign(b.value - b.base)}">${eurS(b.value - b.base)} · ${pctS(b.chg, 1)}<small>seit ${dateDe(b.start)}</small></span></div>`
     : `<div class="sx-val sm">Start mit 5.000 €</div>`;
-  return `<section class="card span12 sx-top"><div class="sx-row"><div><div class="eyebrow">KI-Strategie · Ideal-Depot auf Papier · Stand ${k.updated ? stampDe(k.updated) : 'heute'}</div>${lead}</div>
+  return `<section class="card span12 sx-top"><div class="sx-row"><div><div class="eyebrow">KI-Strategie · Musterdepot · Stand ${k.updated ? stampDe(k.updated) : 'heute'}</div>${lead}</div>
       <span class="sx-status"><i class="sdot ${st[0]}"></i>${esc(st[1])}</span></div>${kpis}
       <div class="sx-charthead"><h3>Wertentwicklung seit ${dateDe(b ? b.start : PAPER_START)}</h3></div><div class="chart" id="ch-ki"></div><div id="lg-ki"></div></section>`;
 }
 // Kopf der KI-Strategie mit dem echten Depot Jakob: Wert, Gewinn seit Kauf, angelegt vom Startbetrag, Diagramm seit Kauf
 function kiDepTop(kd) {
   const k = S.ki, ib = ((k.depot || {}).ideal) || k.ideal || {}, fg = (k.fg || {}).stocks, se = k.semis || {}, st = kiState();
-  const kpi = (l, v, n) => `<div class="sx-kpi"><span>${l}</span><b class="num">${v}</b>${n ? `<small>${n}</small>` : ''}</div>`;
   const kpis = `<div class="sx-kpis">
-      ${kpi('Angelegt', `${eur(kd.cost, 0)}<small> / ${eur(kd.cap, 0)}</small>`, kd.cash > 0 ? `noch ${eur(kd.cash, 0)} frei` : 'Startbetrag angelegt')}
-      ${kpi('Titel', `${kd.held.length}<small> / ${ib.n ?? '–'}</small>`, 'Plätze nach der Regel')}
-      ${kpi('Stimmung', `<span class="${fg != null && fg < FEAR ? 'neg' : ''}">${fg ?? '–'}</span>`, fg == null ? '' : fg < FEAR ? 'extreme Angst' : fg < 45 ? 'Angst' : fg <= 55 ? 'neutral' : 'Gier')}
-      ${kpi('Halbleiter', `<span class="${se.from_high <= -20 ? 'neg' : ''}">${pctS(se.from_high, 0)}</span>`, 'vom Hoch (SOXX)')}
-      ${kpi('Umschichtung', meTxt(), 'zum Monatsende')}</div>`;
+      ${kpiBox('Angelegt', `${eur(kd.cost, 0)}<small> / ${eur(kd.cap, 0)}</small>`, kd.cash > 0 ? `noch ${eur(kd.cash, 0)} frei` : 'Startbetrag angelegt', `<i class="sx-bar"><i style="width:${Math.min(100, kd.cost / kd.cap * 100)}%"></i></i>`)}
+      ${kpiBox('Titel', `${kd.held.length}<small> / ${ib.n ?? '–'}</small>`, 'im Depot / Plätze')}
+      ${fgKpi(fg)}
+      ${kpiBox('Halbleiter', `<span class="${se.from_high <= -20 ? 'neg' : ''}">${pctS(se.from_high, 0)}</span>`, 'vom Hoch (SOXX)')}
+      ${kpiBox('Nächste Prüfung', meTxt(), 'zum Monatsende')}</div>`;
   const lead = `<div class="sx-val num">${eur(kd.value, 0)}</div><div class="sx-chgs"><span class="num ${sign(kd.pnl)}">${eurS(kd.pnl)} · ${pctS(kd.pnlPct, 1)}<small>seit Kauf</small></span>${kd.jb.dayEur ? `<span class="num ${sign(kd.jb.dayEur)}">${eurS(kd.jb.dayEur)}<small>heute</small></span>` : ''}</div>`;
-  return `<section class="card span12 sx-top"><div class="sx-row"><div><div class="eyebrow">KI-Strategie · Depot Jakob · Stand ${k.updated ? stampDe(k.updated) : 'heute'}</div>${lead}</div>
+  return `<section class="card span12 sx-top"><div class="sx-row"><div><div class="eyebrow">Dein Depot ${esc(depName(KI_DEP))} · Stand ${k.updated ? stampDe(k.updated) : 'heute'}</div>${lead}</div>
       <span class="sx-status"><i class="sdot ${st[0]}"></i>${esc(st[1])}</span></div>${kpis}
-      <div class="sx-charthead"><h3>Depot Jakob seit Kauf</h3></div><div class="chart" id="ch-ki"></div><div id="lg-ki"></div></section>`;
+      <div class="sx-charthead"><h3>Wertentwicklung seit Kauf</h3></div><div class="chart" id="ch-ki"></div><div id="lg-ki"></div></section>`;
 }
 function drawKiDep(el, kd) {
   const sr = kd.jb.series;
@@ -1241,91 +1304,115 @@ function drawKi(el) {
   if (!b) return;
   const pts = b.hist.map(([d, v]) => [isoDay(d), (v / b.base - 1) * 100]), today = Math.floor(Date.now() / DAY);
   if (!pts.length || pts[pts.length - 1][0] < today) pts.push([today, b.chg]); else pts[pts.length - 1][1] = b.chg;
-  if (pts.length < 2) { el.innerHTML = '<p class="empty">Das Ideal-Depot startet heute mit 5.000 €. Der Verlauf beginnt mit dem nächsten Handelstag.</p>'; $('#lg-ki').innerHTML = ''; return; }
-  const s = [{name: 'KI-Strategie', color: 'var(--accent)', area: true, pts}], sp = benchIndex('SP500', pts.map(p => p[0]));
+  if (pts.length < 2) { el.innerHTML = '<p class="empty">Das Musterdepot startet heute mit 5.000 €. Der Verlauf beginnt mit dem nächsten Handelstag.</p>'; $('#lg-ki').innerHTML = ''; return; }
+  const s = [{name: 'Musterdepot', color: 'var(--accent)', area: true, pts}], sp = benchIndex('SP500', pts.map(p => p[0]));
   if (sp) s.push({name: 'S&P 500', color: 'var(--ink3)', pts: pts.map((p, i) => [p[0], (sp[i] - 1) * 100])});
-  lineChart(el, s, {fmt: v => pctS(v, 0), height: 220, label: 'Ideal-Depot der KI-Strategie seit Start in Prozent, verglichen mit dem S&P 500', hlines: [{y: 0, label: '', color: 'var(--line2)'}]});
+  lineChart(el, s, {fmt: v => pctS(v, 0), height: 220, label: 'Musterdepot der KI-Strategie seit Start in Prozent, verglichen mit dem S&P 500', hlines: [{y: 0, label: '', color: 'var(--line2)'}]});
   $('#lg-ki').innerHTML = legend(s);
 }
-function kiBookCard() {
-  const b = kiBook(), k = S.ki, ib = k.ideal || {}, inId = new Set((ib.items || []).map(x => x.key));
-  const keys = [...new Set([...(b ? b.items.map(x => x.key) : []), ...(ib.items || []).map(x => x.key)])];
-  const rows = keys.map(key => ({key, r: S.kir[key] || {}, x: b && b.items.find(x => x.key === key), w: (k.rules || {})[key]}));
-  const cols = [
-    {id: 'name', label: 'Titel', cls: 'c-name', sort: r => shortName(r.key).toLowerCase(), html: r => nameCell(r.key, r.r.theme || '')},
-    {id: 'fit', label: 'Passung', cls: 'r', num: true, sort: r => r.r.fit, html: r => kiFit(r.r)},
-    {id: 'mom', label: 'Momentum', cls: 'hm', sort: r => ({on: 0, fade: 1, none: 2, down: 3})[(r.r.mom || {}).state] ?? 4, html: r => kiMom(r.r.mom)},
-    {id: 'val', label: 'Wert', cls: 'r', num: true, sort: r => r.x ? r.x.value : null, html: r => r.x ? `<div class="num tn">${eur(r.x.value, 0)}</div><div class="ts num">${nf(r.x.value / b.value * 100, 1)} %</div>` : '<span class="ts">–</span>'},
-    {id: 'pnl', label: 'Seit Kauf', cls: 'r hm', num: true, sort: r => r.x ? r.x.pnl : null, html: r => r.x ? chg(r.x.pnl, 1) : '<span class="ts">–</span>'},
-    {id: 'word', label: 'Regel', cls: 'c-rule', sort: r => RULE_ORDER[r.w] ?? 9, html: r => r.w ? `<span class="chip ${KI_CLS[r.w] || ''}">${r.w}</span>` : (inId.has(r.key) ? '<span class="chip blue">Ideal-Depot</span>' : '')}];
-  const via = {halten: 'gehalten', signal: 'Momentum-Signal', ausnahme: 'Ausnahme'};
-  const sub = `${(ib.items || []).length} Titel im Ideal-Depot · je ${eur(PAPER_BASE * (ib.share ?? 1) / Math.max(1, ib.n || 1), 0)} beim Start · ${[...new Set((ib.items || []).map(x => via[x.via] || x.via))].join(', ') || 'keine Auswahl'}`;
-  return card('Ideal-Depot auf Papier', sub, tbl('kibook', cols, rows, ['val', -1])
-    + `<p class="hint">Zum Vergleich: dieselbe Regel mit 5.000 € ab dem 30.11.2026, ohne echtes Geld. Gekauft und verkauft wird zum Monatsende, dann gleich gewichtet. Das Wort sagt, was deine damalige Regel zum nächsten Monatsende tun würde. Keine Anlageberatung.</p>`, '', 'span12');
-}
-// Depot Jakob nach der KI-Strategie (Jakobs Wunsch vom 30.11.2026): Bestand mit Wort der Regel, dazu fehlende Titel des
-// Ideal-Depots für dieses Depot (ki.json → depot: gehaltene Titel haben Vorrang, Betrag = Einstand). Hinterlegungsscheine zählen als ihre Aktie.
-function kiDepCard() {
+// Depot Jakob nach der KI-Strategie (Jakobs Wunsch vom 30.11.2026): Bestand mit Wort der Regel (ki.json → depot), dazu fehlende
+// Zieltitel. Ziel je Platz = Startbetrag × Aktienanteil ÷ Plätze. Freies Geld geht an neue Titel und füllt gehaltene Zieltitel bis
+// zum Ziel auf (Nachkaufen, solange der Startbetrag nicht angelegt ist). Hinterlegungsscheine zählen als ihre Aktie.
+function kiPlan() {
+  if (S._kp !== undefined) return S._kp;
   const d = (S.ki || {}).depot, kd = kiDepBook();
-  if (!kd) return card('Depot Jakob', 'Noch leer', '<p class="empty">Sobald Käufe im Depot Jakob stehen, zeigt die App hier, was die KI-Strategie damit tun würde.</p>', '', 'span12');
+  if (!kd) return (S._kp = null);
   const ib = (d || {}).ideal || {items: []}, rules = (d || {}).rules || {}, inId = new Set(ib.items.map(x => x.key));
-  // Ziel je Platz: Startbetrag (oder Einstand, wenn größer) × Aktienanteil ÷ Plätze. Freies Geld geht an neue Titel und füllt
-  // gehaltene Titel des Ideal-Depots bis zum Ziel auf (Nachkaufen, solange der Startbetrag nicht angelegt ist).
   const per = kd.cap * (ib.share ?? 1) / Math.max(1, ib.n || 1);
-  const rows = kd.held.map(p => { const k = stratKey(p.key); return {key: p.key, k, x: p, r: S.kir[k] || {}, w: rules[k] || (d ? 'Verkaufen' : null), amt: 0}; });
-  for (const it of ib.items) if (!rows.some(r => r.k === it.key)) rows.push({key: it.key, k: it.key, x: null, r: S.kir[it.key] || {}, w: rules[it.key] || 'Kaufen', amt: 0});
+  const rows = kd.held.map(p => { const k = stratKey(p.key); return {key: p.key, k, h: p, r: S.kir[k] || {}, w: rules[k] || (d ? 'Verkaufen' : null), amt: 0, tgt: inId.has(k) ? per : 0}; });
+  for (const it of ib.items) if (!rows.some(r => r.k === it.key)) rows.push({key: it.key, k: it.key, h: null, r: S.kir[it.key] || {}, w: rules[it.key] || 'Kaufen', amt: 0, tgt: per});
   for (const r of rows) {
     if (r.w === 'Kaufen') r.amt = per;
-    else if (r.x && inId.has(r.k) && r.w !== 'Verkaufen' && per - r.x.value >= 50) { r.amt = per - r.x.value; r.w = 'Nachkaufen'; }
+    else if (r.h && r.tgt && r.w !== 'Verkaufen' && per - r.h.value >= 50) { r.amt = per - r.h.value; r.w = 'Nachkaufen'; }
   }
   const need = rows.reduce((t, r) => t + r.amt, 0), f = need > kd.cash ? kd.cash / need : 1;
   for (const r of rows) { r.amt *= f; if (r.w === 'Nachkaufen' && r.amt < 25) { r.amt = 0; r.w = 'Halten'; } }
-  const cols = [
-    {id: 'name', label: 'Titel', cls: 'c-name', sort: r => shortName(r.key).toLowerCase(), html: r => nameCell(r.key, r.r.theme || '')},
-    {id: 'fit', label: 'Passung', cls: 'r', num: true, sort: r => r.r.fit, html: r => kiFit(r.r)},
-    {id: 'mom', label: 'Momentum', cls: 'hm', sort: r => ({on: 0, fade: 1, none: 2, down: 3})[(r.r.mom || {}).state] ?? 4, html: r => kiMom(r.r.mom)},
-    {id: 'val', label: 'Wert', cls: 'r', num: true, sort: r => r.x ? r.x.value : 0, html: r => r.x ? `<div class="num tn">${eur(r.x.value, 0)}</div><div class="ts num">${chg(r.x.pnlPct, 1)}</div>` : '<span class="ts">–</span>'},
-    {id: 'goal', label: 'Ziel', cls: 'r hm', num: true, sort: r => inId.has(r.k) ? per : 0, html: r => inId.has(r.k) ? `<span class="num">${eur(per, 0)}</span>` : '<span class="ts">raus</span>'},
-    {id: 'word', label: 'Regel', cls: 'c-rule', sort: r => RULE_ORDER[r.w] ?? 9, html: r => r.w ? `<span class="chip ${KI_CLS[r.w] || ''}">${r.w}</span>${r.amt ? `<div class="ts num" style="margin-top:4px">${eur(r.amt, 0)}</div>` : ''}` : ''}];
-  const nm = w => rows.filter(r => r.w === w), sell = nm('Verkaufen'), buy = nm('Kaufen'), top = nm('Nachkaufen');
-  const list = rs => rs.map(r => shortName(r.key)).join(', ');
-  const parts = [buy.length ? `${list(buy)} kaufen (${eur(buy.reduce((t, r) => t + r.amt, 0), 0)})` : '',
-    top.length ? `${top.length === kd.held.length ? 'alle' : top.length} gehaltenen Titel auf ${eur(per, 0)} aufstocken (${eur(top.reduce((t, r) => t + r.amt, 0), 0)})` : '',
-    sell.length ? `${list(sell)} verkaufen` : 'nichts verkaufen'].filter(Boolean);
-  const lead = !d ? 'Die Regel rechnet mit dem nächsten Tageslauf.' : `${kd.cash > 0 ? `Noch ${eur(kd.cash, 0)} vom Startbetrag frei: ` : 'Zum Monatsende: '}${parts.join(', ')}.`;
-  return card('Depot Jakob', `${eur(kd.cost, 0)} von ${eur(kd.cap, 0)} angelegt · ${ib.n || '–'} Plätze zu je ${eur(per, 0)}`, `<p class="body strong">${lead}</p>` + tbl('kidep', cols, rows, ['val', -1])
-    + `<p class="hint">Gehaltene Titel haben in der Regel Vorrang: Sie bleiben, solange sie gut passen oder eine Ausnahme greift. Neue Titel kauft die Regel zum Monatsende, Nachkaufen geht, solange der Startbetrag nicht angelegt ist. Keine Anlageberatung.</p>`, '', 'span12');
+  rows.sort((a, b) => (RULE_ORDER[a.w] ?? 9) - (RULE_ORDER[b.w] ?? 9) || (b.h ? b.h.value : 0) - (a.h ? a.h.value : 0));
+  return (S._kp = {d, kd, ib, per, rows, inId});
+}
+const KI_MS = {on: 'Momentum-Signal', fade: 'Momentum lässt nach', down: 'Abwärtstrend', none: 'kein Signal'};
+const fitBadge = r => !r || r.fit == null ? '<span class="score none">–</span>' : `<span class="score t${tierOf(Math.max(1, Math.ceil(r.fit / 10)))}" title="Passung ${r.fit} von 100">${r.fit}</span>`;
+function kiTodoCard() {
+  const p = kiPlan();
+  if (!p) return '';
+  const me = meTxt(), g = w => p.rows.filter(r => r.w === w), sell = g('Verkaufen'), buy = g('Kaufen'), top = g('Nachkaufen'), hold = g('Halten');
+  const sum = xs => xs.reduce((t, r) => t + r.amt, 0), steps = [], dep = esc(depName(KI_DEP));
+  if (sell.length) steps.push(['Verkaufen', 'zum Monatsende, ' + me, stepTags(sell) + stepNote(`Ganz verkaufen, zusammen etwa ${eur(sell.reduce((t, r) => t + (r.h ? r.h.value : 0), 0), 0)}.`)]);
+  if (buy.length) steps.push(['Kaufen', 'zum Monatsende, ' + me, stepTags(buy) + stepNote(`${buy.length === 1 ? 'Neuer Platz' : 'Neue Plätze'} im Ziel, je ${eur(p.per, 0)}${buy.length > 1 ? `, zusammen ${eur(sum(buy), 0)}` : ''}. Im Depot „${dep}“ eintragen.`)]);
+  const left = p.kd.cash - sum(buy) - sum(top), rest = left >= 50 ? ` ${eur(left, 0)} bleiben vorerst Reserve.` : '';
+  if (top.length) steps.push(['Aufstocken', 'Startbetrag anlegen', stepTags(top) + stepNote(`Auf ${eur(p.per, 0)} je Titel, zusammen ${eur(sum(top), 0)}; der Betrag je Titel steht unten in der Liste.${rest}`)]);
+  else if (rest && buy.length) steps[steps.length - 1][2] += stepNote(rest.trim());
+  if (hold.length) steps.push(['Halten', 'nichts tun', `<div class="tgs">${hold.map(r => tag(r.key)).join('')}</div>`]);
+  if (!sell.length) steps.push(['Verkaufen', 'nichts', stepNote(p.ib.ex ? 'Die Ausnahme greift: Gehaltene Titel bleiben, auch ohne Momentum-Signal, solange die Gewinnschätzungen halten.' : 'Alle Titel erfüllen die Regel.')]);
+  const parts = [buy.length && `${buy.length} kaufen`, top.length && `${top.length} aufstocken`, sell.length && `${sell.length} verkaufen`].filter(Boolean);
+  const lead = `${p.kd.cash >= 1 ? `Noch ${eur(p.kd.cash, 0)} vom Startbetrag frei. ` : ''}Bis zum Monatsende (${me}): ${parts.length ? parts.join(', ') : 'nichts zu tun'}${sell.length ? '' : ', nichts verkaufen'}.`;
+  return todoCard(lead, steps);
+}
+function kiPosCard() {
+  const p = kiPlan();
+  if (!p) return '';
+  const rows = p.rows.map(r => posRow({key: r.key, badge: fitBadge(r.r), sub: [r.r.theme, KI_MS[(r.r.mom || {}).state]].filter(Boolean).join(' · '),
+    word: r.w, cls: KI_CLS[r.w] || '', amt: r.w === 'Kaufen' || r.w === 'Nachkaufen' ? r.amt : 0, h: r.h, tgt: r.tgt})).join('');
+  const share = p.ib.share ?? 1, alloc = allocBar(p.rows.filter(r => r.tgt).map(r => ({label: shortName(r.key), have: r.h ? r.h.value : 0, tgt: r.tgt})), 1 - share, share / Math.max(1, p.ib.n || 1));
+  return posCard({has: true, alloc, rows,
+    sub: `Ziel: ${p.ib.n} Plätze zu je ${eur(p.per, 0)} aus dem Startbetrag von ${eur(p.kd.cap, 0)}, gleich gewichtet · gehaltene Titel haben Vorrang`,
+    legend: '<span class="sx-dk">Zahl links: Passung 0 bis 100 (100 = passt am besten). </span>Ziel: Betrag je Platz nach der Regel. Gehaltene Titel bleiben, solange sie gut passen oder eine Ausnahme greift. Tippe auf einen Titel für Details. Keine Anlageberatung.'});
 }
 function kiLageCard() {
-  const k = S.ki, ib = k.ideal || {}, fg = (k.fg || {}).stocks, se = k.semis || {};
+  const k = S.ki, ib = (k.depot || {}).ideal || k.ideal || {}, fg = (k.fg || {}).stocks, se = k.semis || {};
   const sec = ((k.sectors || {}).list || []), strong = sec.filter(x => x.strong).map(x => x.name);
   const ai = k.list.filter(r => r.c && r.c.theme >= 0.6), on = ai.filter(r => (r.mom || {}).state === 'on').length;
   const row = (st, t, x) => `<div class="rule">${stIcon(st)}<div><b>${t}</b>${x ? `<div class="x">${x}</div>` : ''}</div></div>`;
-  return card('Lage', 'Was gerade über das Ideal-Depot entscheidet', `<div class="rules">
-    ${row(on ? 'ok' : 'warn', `${on} von ${ai.length} KI-Titeln mit Momentum-Signal`, 'Normalerweise kauft die Strategie nur Titel mit Signal: Aufwärtstrend, nahe am Jahreshoch, stärker als der S&P 500.')}
-    ${row(fg != null && fg < FEAR ? 'warn' : 'ok', `Angst und Gier am Aktienmarkt: ${fg ?? '–'}`, fg != null && fg < FEAR ? 'Extreme Angst: Ausnahme greift, gekauft wird nach Passung auch ohne Signal, wenn die Gewinnschätzungen halten.' : 'Keine extreme Angst (Grenze 25).')}
-    ${row(se.from_high <= -20 ? 'warn' : 'ok', `Halbleiter ${pctS(se.from_high, 0)} vom Hoch`, se.from_high <= -20 ? 'Halbleiter-Crash (ab −20 %): Ausnahme greift.' : 'Kein Halbleiter-Crash (Grenze −20 %).')}
-    ${row(se.above200 === false ? 'warn' : 'ok', se.above200 === false ? 'Halbleiter unter der 200-Tage-Linie' : 'Halbleiter über der 200-Tage-Linie', se.above200 === false ? (ib.ex ? 'Marktfilter würde die Hälfte als Reserve halten, die Ausnahme hebt ihn auf.' : 'Marktfilter: die Hälfte bleibt Reserve.') : 'Kein Marktfilter.')}
+  const now = ib.ex ? 'Ausnahme aktiv: Die Regel kauft nach Passung auch Titel ohne Momentum-Signal, wenn die Gewinnschätzungen halten, und behält gehaltene Titel.'
+    : ib.filt ? 'Marktfilter aktiv: Die Hälfte bleibt Reserve.' : 'Normalbetrieb: Gekauft werden nur Titel mit Momentum-Signal, beste Passung zuerst.';
+  return `<section class="card span12 sx-lage"><div class="head"><div><h2>Lage</h2><p class="sub">Was gerade über Kauf und Verkauf entscheidet</p></div></div>
+    <p class="sx-lead strong">${now}</p><div class="rules two" style="margin-top:14px">
+    ${row(on ? 'ok' : 'warn', `${on} von ${ai.length} KI-Titeln mit Momentum-Signal`, 'Signal: Aufwärtstrend, nahe am Jahreshoch, stärker als der S&P 500. Normalerweise kauft die Strategie nur solche Titel.')}
+    ${row(fg != null && fg < FEAR ? 'warn' : 'ok', `Angst und Gier am Aktienmarkt: ${fg ?? '–'}`, fg != null && fg < FEAR ? 'Extreme Angst (unter 25): Die Ausnahme greift.' : 'Keine extreme Angst (Grenze 25).')}
+    ${row(se.from_high <= -20 ? 'warn' : 'ok', `Halbleiter ${pctS(se.from_high, 0)} vom Hoch`, se.from_high <= -20 ? 'Halbleiter-Crash (ab −20 %): Die Ausnahme greift.' : 'Kein Halbleiter-Crash (Grenze −20 %).')}
+    ${row(se.above200 === false ? 'warn' : 'ok', se.above200 === false ? 'Halbleiter unter der 200-Tage-Linie' : 'Halbleiter über der 200-Tage-Linie', se.above200 === false ? (ib.ex ? 'Der Marktfilter würde die Hälfte als Reserve halten; die Ausnahme hebt ihn auf.' : 'Marktfilter: Die Hälfte bleibt Reserve.') : 'Kein Marktfilter.')}
     ${row(strong.length ? 'ok' : 'info', strong.length ? 'Starke Sektoren: ' + strong.join(', ') : 'Kein starker Sektor außerhalb von KI', `Stark heißt: Sektor-ETF mit Momentum-Signal und in 12 Monaten mindestens ${(k.sectors || {}).min || 15} Punkte vor dem S&P 500. Dann zählen seine großen Titel wie KI-Titel.`)}
-    </div>`, '', 'span6');
+    </div></section>`;
 }
-function kiTradesCard() {
-  const b = kiBook(), t = b ? b.trades.slice(0, 14) : [];
-  return card('Käufe und Verkäufe', 'Ideal-Depot auf Papier, neueste zuerst', t.length ? `<div class="rows tight">${t.map(x => `<button class="row" data-act="open" data-key="${esc(x.key)}"><div class="l">${nameCell(x.key, dateDe(x.day))}</div>
-    <div class="r"><span class="chip ${x.act === 'Kauf' ? 'good' : 'bad'}">${x.act}</span><div class="ts num" style="margin-top:4px">${eur(x.eur, 0)}</div></div></button>`).join('')}</div>` : '<p class="empty">Noch keine Käufe.</p>', '', 'span6');
+// Musterdepot der KI-Strategie (ki.json → paper): 5.000 € auf Papier ab dem 30.11.2026, rechts der Wechsel zum Monatsende und die
+// letzten Käufe und Verkäufe
+function kiPaperCard() {
+  const b = kiBook(), k = S.ki;
+  if (!b) return '';
+  const ib = k.ideal || {}, inId = new Set((ib.items || []).map(x => x.key)), held = b.items.map(x => x.key);
+  const rows = b.items.slice().sort((a, c) => c.value - a.value).map(x => ({key: x.key, sub: `gekauft ${ddmm(x.since || b.start)} · Passung ${(S.kir[x.key] || {}).fit ?? '–'}`, value: x.value, pct: b.value ? x.value / b.value * 100 : 0, pnl: x.pnl}));
+  const kpis = `<div class="sx-kpis">${kpiBox('Wert', eur(b.value, 0), 'mit aktuellen Kursen')}${kpiBox('Seit Start', `<span class="${sign(b.chg)}">${pctS(b.chg, 1)}</span>`, 'seit ' + dateDe(b.start))}
+      ${kpiBox('Titel', `${b.items.length}<small> / ${ib.n ?? '–'}</small>`, 'gleich gewichtet')}${kpiBox('Reserve', eur(Math.max(0, b.cash), 0), ib.share < 1 ? 'nach Marktfilter' : 'nicht angelegt')}</div>`;
+  const tr = b.trades.slice(0, 8);
+  const side = swapBox('Stand jetzt. Umgeschichtet wird beim ersten Tageslauf im neuen Monat, danach wieder gleich gewichtet.', held.filter(x => !inId.has(x)), [...inId].filter(x => !held.includes(x)))
+    + `<h3 style="margin-top:22px">Letzte Käufe und Verkäufe</h3>${tr.length ? `<div class="srows">${tr.map(x => `<button class="srow" data-act="open" data-key="${esc(x.key)}">${tag(x.key)}<span class="small muted num">${ddmm(x.day)} · <span class="${x.act === 'Kauf' ? 'pos' : 'neg'}">${x.act}</span> ${eur(x.eur, 0)}</span></button>`).join('')}</div>` : '<p class="empty">Noch keine.</p>'}`;
+  const lead = `Die Regel ohne echtes Geld, gestartet am ${dateDe(b.start)} mit ${eur(b.base, 0)}: So siehst du, wie die Strategie selbst läuft, und kannst sie fair mit Wachstums-Momentum vergleichen. Es startete mit den Titeln, die die Regel an dem Tag neu gewählt hat. Dein Depot ${esc(depName(KI_DEP))} behält dagegen seine bisherigen Titel, solange die Regel sie hält; darum unterscheiden sich die Titel.`;
+  return paperCard({title: 'Musterdepot', sub: `KI-Strategie · ${eur(b.base, 0)} auf Papier seit ${dateDe(b.start)}`, lead, kpis, rows, side});
+}
+// Detailansicht: was die KI-Strategie für diesen Titel sagt (nur Titel im Depot Jakob, im Ziel oder im Musterdepot)
+function kiRuleCard(key) {
+  const k = stratKey(key), r = (S.kir || {})[k];
+  if (!r || r.fit == null) return '';
+  const p = kiPlan(), row = p && p.rows.find(x => x.k === k), inPaper = ((kiBook() || {}).items || []).some(x => x.key === k);
+  if (!row && !inPaper) return '';
+  const w = row ? row.w : null, li = xs => (xs || []).slice(0, 4).map(x => `<li>${esc(x)}</li>`).join('') || '<li>–</li>';
+  return card(`Depot ${esc(depName(KI_DEP))}`, `KI-Strategie · Passung ${r.fit} von 100${(r.mom || {}).state ? ' · ' + KI_MS[r.mom.state] : ''}`, `<div class="ratehead">${w ? `<span class="chip big ${KI_CLS[w] || ''}">${w}</span>` : '<span class="chip big">Nicht im Ziel</span>'}<div class="ratemain">${row && row.amt >= 1 ? `<div class="ratelabel num">${eur(row.amt, 0)}</div>` : ''}
+    <div class="muted small">${row && row.h ? `Im Depot ${esc(depName(KI_DEP))}: ${eur(row.h.value, 0)}` : `Nicht im Depot ${esc(depName(KI_DEP))}`}${row && row.tgt ? ' · Ziel ' + eur(row.tgt, 0) : ''} · ${inPaper ? 'im Musterdepot' : 'nicht im Musterdepot'}</div></div></div>
+    <div class="grid half" style="margin-top:10px"><div><p class="sh" style="margin-top:0">Dafür</p><ul class="dots">${li(r.pros)}</ul></div><div><p class="sh" style="margin-top:0">Dagegen</p><ul class="dots">${li(r.cons)}</ul></div></div>
+    <p class="tiny muted" style="margin:8px 0 0">Was die Regeln der KI-Strategie sagen, keine Empfehlung. Keine Anlageberatung.</p>`);
 }
 function kiCandCard() {
-  const k = S.ki, inId = new Set(((k.ideal || {}).items || []).map(x => x.key)), held = new Set(((k.paper || {}).items || []).map(x => x.key));
+  const k = S.ki, p = kiPlan(), held = new Set(p ? p.rows.filter(r => r.h).map(r => r.k) : []), paper = new Set(((k.paper || {}).items || []).map(x => x.key));
   const rows = k.list.filter(r => r.fit != null).slice(0, 40).map(r => ({key: r.key, r}));
   const cols = [
-    {id: 'name', label: 'Titel', cls: 'c-name', sort: r => shortName(r.key).toLowerCase(), html: r => nameCell(r.key, r.r.theme || '', held.has(r.key) ? '<span class="mom on">im Depot</span>' : inId.has(r.key) ? '<span class="mom near">Ideal</span>' : '')},
+    {id: 'name', label: 'Titel', cls: 'c-name', sort: r => shortName(r.key).toLowerCase(), html: r => nameCell(r.key, r.r.theme || '', held.has(r.key) ? `<span class="mom on">Depot ${esc(depName(KI_DEP))}</span>` : paper.has(r.key) ? '<span class="mom near">Musterdepot</span>' : '')},
     {id: 'fit', label: 'Passung', cls: 'r', num: true, sort: r => r.r.fit, html: r => kiFit(r.r)},
     {id: 'mom', label: 'Momentum', cls: 'hm', sort: r => ({on: 0, fade: 1, none: 2, down: 3})[(r.r.mom || {}).state] ?? 4, html: r => kiMom(r.r.mom)},
     {id: 'r12', label: '12 Mon. zum S&P', cls: 'r hm', num: true, sort: r => r.r.r12, html: r => chg(r.r.r12, 0)},
     {id: 'est', label: 'Schätzung 90 T.', cls: 'r hm', num: true, sort: r => r.r.est90, html: r => chg(r.r.est90, 0)},
     {id: 'rev', label: 'Umsatz', cls: 'r hm', num: true, sort: r => r.r.rev_g, html: r => chg(r.r.rev_g, 0)}];
   return card('Kandidaten nach Passung', `Die besten ${rows.length} von ${k.list.length} Titeln aus KI, Halbleitern, starken Sektoren und deinen Aktien`,
-    tbl('kicand', cols, rows, ['fit', -1]) + '<p class="hint">Passung 0 bis 100 aus Momentum, Gewinnschätzungen, Wachstum, Qualität, Stärke im KI-Umfeld, Bewertung und Erwartungswert. Ins Ideal-Depot kommen nur Titel aus dem KI-Umfeld oder starken Sektoren, normalerweise nur mit Momentum-Signal. Keine Anlageberatung.</p>', '', 'span12');
+    tbl('kicand', cols, rows, ['fit', -1]) + '<p class="hint">Passung 0 bis 100 aus Momentum, Gewinnschätzungen, Wachstum, Qualität, Stärke im KI-Umfeld, Bewertung und Erwartungswert. Ins Ziel kommen nur Titel aus dem KI-Umfeld oder starken Sektoren, normalerweise nur mit Momentum-Signal. Keine Anlageberatung.</p>', '', 'span12');
 }
 function kiWhyCard() {
   const top = S.ki.list.filter(r => r.fit != null).slice(0, 10);
@@ -1338,11 +1425,12 @@ function kiRulesCard() {
   return card('So wählt die KI-Strategie', 'Die Regeln vom 22. bis 26.11.2026, unverändert', `<div class="rules">
     ${step('1. Auswahl', 'Rund 45 große Titel aus KI und Halbleitern in zehn Themen: Rechenchips, Speicher, Chipfertigung, Chip-Ausrüstung, Netzwerk und Optik, Server, KI-Rechenzentren, Cloud, Strom für KI, KI-Software. Dazu die großen Titel eines Sektors, solange er stark ist, und deine eigenen Aktien.')}
     ${step('2. Passung 0 bis 100', 'Momentum 23 %, Gewinnschätzungen 21 %, Wachstum 21 %, Qualität 14 %, Stärke im KI-Umfeld 9 %, Bewertung 6 %, Erwartungswert aus den Analystenzielen 6 %. Abzüge für Titel außerhalb von KI, sehr teure, spekulative und defensive Titel sowie gesenkte Schätzungen. Zuschlag mit Momentum-Signal.')}
-    ${step('3. Kaufen', 'Bis zu 7 Titel, gleich gewichtet. Normalerweise nur Titel mit Momentum-Signal (über 50- und 200-Tage-Linie, 200er steigt, höchstens 15 % unter dem Jahreshoch, stärker als der S&P 500), beste Passung zuerst. Ein Titel im Ideal-Depot wird erst ersetzt, wenn ein anderer mindestens 2 Punkte besser passt.')}
+    ${step('3. Kaufen', 'Bis zu 7 Titel, gleich gewichtet. Normalerweise nur Titel mit Momentum-Signal (über 50- und 200-Tage-Linie, 200er steigt, höchstens 15 % unter dem Jahreshoch, stärker als der S&P 500), beste Passung zuerst. Ein Titel im Ziel wird erst ersetzt, wenn ein anderer mindestens 2 Punkte besser passt.')}
+    ${step('Dein Depot Jakob', 'Gehaltene Titel haben Vorrang: Sie bleiben, solange sie gut passen oder eine Ausnahme greift. Ziel je Platz: Startbetrag 5.000 € geteilt durch die Plätze (je 500 € mindestens). Solange vom Startbetrag Geld frei ist, werden gehaltene Titel bis zum Ziel aufgestockt.')}
     ${step('4. Ausnahmen', 'Bei extremer Angst (unter 25) oder wenn die Halbleiter 20 % unter ihrem Hoch stehen, kauft sie nach Passung auch ohne Signal. Die Gewinnschätzungen müssen halten.')}
     ${step('5. Marktfilter', 'Liegt der Halbleiter-ETF unter seiner 200-Tage-Linie, bleibt die Hälfte als Reserve, außer eine Ausnahme greift.')}
     ${step('6. Verkaufen', 'Zum Monatsende, wenn das Momentum-Signal weg ist, ein Sektor nicht mehr stark ist oder die Gewinnschätzung um 10 % gesenkt wurde. Danach wird gleich gewichtet.')}
-    </div><p class="hint">Startbetrag 5.000 € auf Papier ab dem ${dateDe(PAPER_START)}. Keine Anlageberatung.</p>`, '', 'span7');
+    </div><p class="hint">Gilt für das Depot ${esc(depName(KI_DEP))}. Das Musterdepot rechnet dieselbe Regel mit 5.000 € auf Papier ab dem ${dateDe(PAPER_START)}. Keine Anlageberatung.</p>`, '', 'span7');
 }
 function kiCompareCard() {
   const r = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
@@ -1353,7 +1441,8 @@ function kiCompareCard() {
     ${r('Verkauf', 'Zum Monatsende, wenn nicht mehr unter den 7 stärksten im Trend', 'Zum Monatsende, wenn das Momentum-Signal weg ist')}
     ${r('Ausnahmen', 'Keine', 'Extreme Angst, Halbleiter-Crash, Marktfilter')}
     ${r('Backtest 10 Jahre', '40 % pro Jahr, Rückgang −55 %, Auswahl von damals', 'Rund 45 % pro Jahr, Rückgang −40 %, aber mit den Gewinnern von heute gerechnet: geschönt')}
-    ${r('Geld', 'Depot Momentum und Ideal-Depot mit 5.000 €', 'Depot Jakob und Ideal-Depot mit 5.000 €')}
+    ${r('Dein Depot', 'Depot Momentum (Startbetrag 5.000 €)', 'Depot Jakob (Startbetrag 5.000 €)')}
+    ${r('Musterdepot', '5.000 € auf Papier ab 30.11.2026', '5.000 € auf Papier ab 30.11.2026')}
     </tbody></table></div>`, '', 'span5');
 }
 function vInsight(c) {
@@ -1505,6 +1594,7 @@ function vAsset(key) {
     ${tile('52-Wochen-Spanne', t.low52 ? px(key, t.low52) + ' – ' + px(key, t.high52) : '–')}${tile('Abstand zum Hoch', t.from_high != null ? nf(t.from_high, 1) + ' %' : '–')}</div></section>`;
   h += rankCard(key);
   h += ruleCard(key);
+  h += kiRuleCard(key);
   h += momCard(key);
   h += profileCard(key);
   if (v) { const r = ratingOf(key);
@@ -1635,9 +1725,9 @@ document.addEventListener('click', async ev => {
   else if (act === 'rsy') { S.rsy = v; render(); }
   else if (act === 'ans') { const q = QUESTIONS.find(x => x.id === id); if (q) { const val = q.o.find(o => String(o[0]) === v)[0]; S.pf.profile = S.pf.profile || {}; S.pf.profile.answers = Object.assign({}, S.pf.profile.answers, {[id]: val}); S.pf.profile.updated = new Date().toISOString().slice(0, 10); await savePf('Antwort gespeichert'); } }
   else if (act === 'startprof') { S.pf.profile = {answers: {}, updated: new Date().toISOString().slice(0, 10), source: 'Eigene Antworten'}; await savePf('Profil angelegt'); }
-  else if (act === 'rcm') { S.rcm = v === 'Ideal-Depot' ? 'ideal' : 'depot'; render(); }
+  else if (act === 'rcm') { S.rcm = v === 'Ziel' ? 'ideal' : 'depot'; render(); }
   else if (act === 'st2') { S.st2 = v; try { localStorage.setItem('depot_st2', v); } catch (e) { /* egal */ } render(); }
-  else if (act === 'kv') { S.kv = v; try { localStorage.setItem('depot_kv', v); } catch (e) { /* egal */ } render(); }
+  else if (act === 'kv') { S.kv = v; try { localStorage.setItem('depot_kv', v); } catch (e) { /* egal */ } render(); window.scrollTo(0, 0); }
   else if (act === 'sv') { S.sv = v; try { localStorage.setItem('depot_sv', v); } catch (e) { /* egal */ } render(); window.scrollTo(0, 0); }
   else if (act === 'scf') { S.scf = v; S.scAll = false; render(); }
   else if (act === 'btv') { S.btv = v; render(); }

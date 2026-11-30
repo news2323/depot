@@ -803,7 +803,7 @@ const QUESTIONS = [
   {id: 'stop', q: 'Verkaufen, wenn ein Titel 25 % unter sein Hoch seit dem Kauf fällt?', why: 'Backtest über 10 Jahre: ohne Stopp 40,1 % pro Jahr und −55 % größter Rückgang, mit Stopp 37,0 % und −49 %.', o: [['none', 'Nein, ohne Stopp'], ['t25', 'Ja, mit Stopp']]},
   {id: 'positions', core: 1, q: 'Wie viele Aktien willst du halten?', why: 'Backtest ohne Stopp, höchstens 30 % je Titel, gehalten bis 2 Ränge dahinter: 4 Titel 37,4 % (je nach Stichtag bis −67 %), 5 Titel 40,1 %, 6 Titel 38,3 %, 7 Titel 34,8 %, 8 Titel 32,4 % pro Jahr. Weniger Titel heißt größere Einzelpositionen.', o: [[4, '4'], [5, '5'], [6, '6'], [7, '7'], [8, '8']]},
   {id: 'min_pos', core: 1, q: 'Wie groß soll eine Position mindestens sein?', o: [[250, '250 €'], [500, '500 €'], [1000, '1.000 €']]},
-  {id: 'capital', q: 'Mit wie viel startest du das Depot Momentum?', why: 'Grundlage für die Beträge im Ideal-Depot, bis das Depot größer ist.', o: [[2500, '2.500 €'], [5000, '5.000 €'], [10000, '10.000 €'], [20000, '20.000 €']]},
+  {id: 'capital', q: 'Mit wie viel startest du das Depot Momentum?', why: 'Grundlage für die Beträge im Ziel, bis das Depot größer ist.', o: [[2500, '2.500 €'], [5000, '5.000 €'], [10000, '10.000 €'], [20000, '20.000 €']]},
   {id: 'monthly', q: 'Wie viel legst du jeden Monat neu an?', o: [[0, 'Nichts'], [250, '250 €'], [500, '500 €'], [1000, '1.000 €'], [2000, '2.000 €']]},
   {id: 'rate', q: 'Wohin soll die Monatsrate gehen?', o: [['gap', 'Was am meisten fehlt'], ['split', 'Gleich auf alle']]},
   {id: 'on_loss', core: 1, q: 'Was tust du bei starken Verlusten?', o: [['buy', 'Nachkaufen, wenn die These hält'], ['hold', 'Halten'], ['sell', 'Verkaufen']]},
@@ -936,7 +936,7 @@ function ruleOf(key) {
     if (it.eur - v >= ib.minp && startOpen) return out('Nachkaufen', [`Startbetrag noch nicht angelegt: Ziel ${eur(it.eur, 0)}, im Depot ${eur(v, 0)}`, rankTxt(sr), stopTxt], it.eur - v, me);
     return out('Halten', [rankTxt(sr) + (sr.rank > ib.n ? `, bleibt bis Rang ${ib.keep}` : ''), stopTxt, oc >= ib.minp / 2 ? `über deiner Grenze von ${capPct()} %: zum Monatsende etwa ${eur(oc, 0)} verkaufen und auf die übrigen Titel verteilen` : `im Depot ${eur(v, 0)}; Gewinner laufen weiter${capPct() ? ` bis ${capPct()} % je Titel` : ''}`], null);
   }
-  if (it) return out('Kaufen', [rankTxt(sr), it.stopped ? 'im Ideal-Depot in diesem Monat gestoppt: erst zum Monatsende wieder' : ''], it.eur, me);
+  if (it) return out('Kaufen', [rankTxt(sr), it.stopped ? 'im Musterdepot in diesem Monat gestoppt: erst zum Monatsende wieder' : ''], it.eur, me);
   if (sr && sr.member) return out('Warten', [sr.rank && sr.rank <= ib.n * 2 ? `knapp hinter den ${ib.n} stärksten (Plätze belegt oder Rang zu weit hinten): ${rankTxt(sr)}` : rankTxt(sr)], null);
   return (S._rules[key] = null);
 }
@@ -951,8 +951,8 @@ function monthlyRate() {
   const xs = ib.items.map(it => { const have = (held[it.key] || {}).value || 0; return {key: it.key, pct: it.w * 100, have, target: it.eur, gap: Math.max(0, it.eur - have)}; });
   let pick = [], by = 'gap', why;
   if (!xs.length) why = 'Kein Titel ist gerade im Aufwärtstrend vorn. Nach deiner Regel bleibt die Rate Reserve.';
-  else if (rule === 'split') { pick = xs; by = 'pct'; why = 'Gleich auf alle Titel des Ideal-Depots.'; }
-  else { pick = xs.filter(x => x.gap > 0).sort((a, b) => b.gap - a.gap).slice(0, k); why = pick.length ? 'Die Titel des Ideal-Depots, die am weitesten unter ihrem Ziel liegen.' : 'Alle Titel sind am Ziel: Die Rate geht zum Monatsende gleich auf alle.'; if (!pick.length) { pick = xs; by = 'pct'; } }
+  else if (rule === 'split') { pick = xs; by = 'pct'; why = 'Gleich auf alle Titel im Ziel.'; }
+  else { pick = xs.filter(x => x.gap > 0).sort((a, b) => b.gap - a.gap).slice(0, k); why = pick.length ? 'Die Titel im Ziel, die am weitesten unter ihrem Ziel liegen.' : 'Alle Titel sind am Ziel: Die Rate geht zum Monatsende gleich auf alle.'; if (!pick.length) { pick = xs; by = 'pct'; } }
   const wsum = pick.reduce((s, x) => s + (by === 'pct' ? x.pct : x.gap), 0);
   let left = mm;
   pick = pick.map((x, i) => { const v = i === pick.length - 1 ? left : Math.round(mm * (by === 'pct' ? x.pct : x.gap) / (wsum || 1) / 10) * 10; left -= v; return Object.assign({}, x, {eur: v}); });
@@ -1001,7 +1001,7 @@ function ruleCheck(mode) {
   if (bt) add(bw > 50 ? 'warn' : 'ok', `Größter Sektor: ${bt} ${nf(bw, 0)} %`, bw > 50 ? 'Titel aus einem Sektor fallen meist gemeinsam. Die Regel lässt das zu, wenn ein Sektor vorn liegt; der Stopp begrenzt den Schaden.' : 'Kein einzelner Sektor dominiert.');
   if (mode === 'depot') {
     const ib = idealBook(), inIb = new Set(((ib || {}).items || []).map(x => x.key)), outK = stocks.map(x => stratKey(x.key)).filter(k => !inIb.has(k));
-    if (ib) add(outK.length ? 'warn' : 'ok', outK.length ? `${outK.length} außerhalb des Ideal-Depots` : 'Alle Titel im Ideal-Depot', outK.length ? outK.map(k => shortName(k)).join(', ') + `: nach deiner Regel zum Monatsende (${meTxt()}) tauschen.` : 'Alle gehören zu den stärksten im Aufwärtstrend.');
+    if (ib) add(outK.length ? 'warn' : 'ok', outK.length ? `${outK.length} außerhalb des Ziels` : 'Alle Titel im Ziel', outK.length ? outK.map(k => shortName(k)).join(', ') + `: nach deiner Regel zum Monatsende (${meTxt()}) tauschen.` : 'Alle gehören zu den stärksten im Aufwärtstrend.');
     const near = stocks.map(x => [x.key, stopOf(stratKey(x.key))]).filter(x => x[1] && x[1].near);
     if (near.length) add(near.some(x => x[1].hit) ? 'bad' : 'warn', 'Nahe am Stopp', near.map(([k, s]) => `${shortName(k)} ${pctS(s.dd, 0)}`).join(', ') + ` vom Hoch seit Kauf, Stopp bei −${stopPct()} %.`);
   }

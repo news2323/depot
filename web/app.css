@@ -858,3 +858,40 @@ button.sx-ev{cursor:pointer}button.sx-ev:hover .tg b{color:var(--accent)}
 .sw2-chg{font-size:12.5px;color:var(--ink3)}.sw2-chg.pos{color:var(--up)}.sw2-chg.neg{color:var(--down)}
 .cmp2 td{vertical-align:top;font-size:13.5px}.cmp2 td:first-child{font-weight:600;white-space:nowrap}
 @media (max-width:640px){.sw2{gap:8px}.sw2-card{padding:12px 14px}.sw2-desc{display:none}.sw2-val{font-size:20px}}
+
+/* ---------------------------------------------------------------- Strategie-Seiten neu gegliedert (Jakobs Wunsch vom 30.11.2026)
+   Auswahlkarte mit deinem Depot und dem Musterdepot, „Was jetzt zu tun ist“ in zwei Spalten, „Positionen und Ziel“ ohne leere
+   Spalten bei leerem Depot, Musterdepot mit Bestand und Wechsel zum Monatsende, Lage der KI-Strategie in zwei Spalten. */
+.sw2-books{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;width:100%;margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}
+.sw2-b{display:flex;flex-direction:column;gap:1px;min-width:0}
+.sw2-b small{font-size:11.5px;font-weight:600;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw2-b b{font-size:19px;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+.sw2-b em{font-style:normal;font-size:12px;font-weight:600;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw2-b em.pos{color:var(--up)}.sw2-b em.neg{color:var(--down)}
+.sx-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(280px,calc(50% - 20px)),1fr));gap:20px 40px}
+.sx-steps>li,.sx-steps>li:first-child,.sx-steps>li:last-child{border:0;padding:0}
+.sx-plan.nohold .sx-th,.sx-plan.nohold .sx-prow{grid-template-columns:28px 28px minmax(0,1fr) 120px 120px}
+.sx-plan.nohold .sx-pc,.sx-plan.nohold .sx-th>span:nth-child(3),.sx-plan.nohold .sx-th>span:nth-child(4){display:none}
+.sx-paper .head{align-items:flex-start}
+.sx-paper .sx-kpis{margin:16px 0 20px}
+.pp-list{display:flex;flex-direction:column}
+.pp-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border:0;border-bottom:1px solid var(--line);background:none;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.pp-row:last-child{border-bottom:0;padding-bottom:0}
+.pp-row .lg{width:28px;height:28px;font-size:12px;border-radius:8px}
+.pp-row:hover .sx-pn b{color:var(--accent)}
+.pp-v{text-align:right}.pp-v b{display:block;font-size:14.5px;font-weight:650}.pp-v small{display:block;font-size:11.5px;color:var(--ink3);margin-top:1px;white-space:nowrap}
+.pp-when{margin:-6px 0 10px;line-height:1.4}
+.pp-sw{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--line)}
+.pp-sw:first-of-type{border-top:0}
+.pp-lbl{font-size:12.5px;font-weight:650;line-height:20px}.pp-lbl.bad{color:var(--down)}.pp-lbl.good{color:var(--up)}
+.pp-tg{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;line-height:20px}.pp-tg:hover .tg b{color:var(--accent)}
+.rules.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+.rules.two .rule:nth-child(2){border-top:0;padding-top:2px}
+.sx-lead.strong{color:var(--ink);font-weight:600}
+@media(min-width:760px){.sx-pw{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.sx-pw small{font-size:11.5px;font-weight:600;color:var(--ink3);padding-left:2px}}
+@media(max-width:900px){.rules.two{grid-template-columns:minmax(0,1fr)}.rules.two .rule:nth-child(2){border-top:1px solid var(--line);padding-top:10px}}
+@media(max-width:759px){.sx-plan.nohold .sx-prow{grid-template-columns:26px minmax(0,1fr) 104px}.sx-paper .head{flex-direction:column;gap:8px}}
+@media(max-width:640px){.sw2-books{grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px;padding-top:10px}.sw2-b{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;align-items:baseline}.sw2-b small{grid-column:1;grid-row:1}.sw2-b b{grid-column:2;grid-row:1;font-size:15px}.sw2-b em{grid-column:1/-1;grid-row:2;font-size:11.5px}}
+.sx-top .sx-row>div:first-child{flex:1 1 320px;min-width:0}
+.sx-lage>h3{margin-bottom:12px}
+@media(max-width:759px){.sx-dk{display:none}}

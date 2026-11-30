@@ -555,7 +555,7 @@ def rule_words(rows, held, top, stopped):
 # ----------------------------------------------------------------- Hinweise aufs Handy
 WHY = {"stop": "Kurs %d %% unter dem Hoch seit Kauf" % STOP_PCT, "auswahl": "nicht in der Auswahl (S&P 500, Nasdaq-100, Europa, China)",
        "trend": "Aufwärtstrend gebrochen", "rang": "nicht mehr unter den %d stärksten im Aufwärtstrend" % (N_POS + KEEP_EXTRA),
-       "top": "neu unter den stärksten im Aufwärtstrend", "wieder": "im Ideal-Depot gestoppt, zum Monatsende wieder unter den stärksten"}
+       "top": "neu unter den stärksten im Aufwärtstrend", "wieder": "im Musterdepot gestoppt, zum Monatsende wieder unter den stärksten"}
 WT = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 
 
@@ -592,13 +592,13 @@ def events(prev, words, names, st, first, today):
     if st["log"] and (not plog or plog[-1]["day"] != st["log"][-1]["day"]):
         x = st["log"][-1]
         ks = lambda ss: [asset_key("stock", s) for s in ss]
-        add("ideal:" + _iso(x["day"]), "Ideal-Depot", "ideal", "Neue Auswahl zum Monatsende: %s%s" % (
+        add("ideal:" + _iso(x["day"]), "Musterdepot", "ideal", "Neue Auswahl zum Monatsende: %s%s" % (
             ("neu " + nm(ks(x["in"]))) if x["in"] else "keine Änderung", ("; raus " + nm(ks(x["out"]))) if x["out"] else ""))
     pst = {(e["sym"], e["day"]) for e in ((prev or {}).get("ideal") or {}).get("stops") or []}
     for e in st["stops"]:
         if (e["sym"], e["day"]) not in pst and e["day"] >= _today() - 5:
             k = asset_key("stock", e["sym"])
-            add(k, names.get(k, e["sym"]), "istop", "Stopp im Ideal-Depot: %.0f %% unter dem Hoch seit Kauf, Platz bis Monatsende frei" % (
+            add(k, names.get(k, e["sym"]), "istop", "Stopp im Musterdepot: %.0f %% unter dem Hoch seit Kauf, Platz bis Monatsende frei" % (
                 (1 - e["px"] / e["hi"]) * 100), k in words)
     if today == me:
         parts = ["%s: %s" % (w, nm(by(w))) for w in ("Verkaufen", "Kaufen") if by(w)]

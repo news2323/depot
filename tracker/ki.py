@@ -1,6 +1,6 @@
 """KI-Strategie (die alte Strategie vom 22. bis 26.11.2026, zurückgeholt auf Jakobs Wunsch vom 30.11.2026 als zweite Strategie
-neben Wachstums-Momentum, screen.py). Läuft nur als Ideal-Depot mit 5.000 € (Papierdepot ab dem 30.11.2026), nicht mit
-dem Depot Jakob.
+neben Wachstums-Momentum, screen.py). Gilt seit dem 30.11.2026 für das Depot Jakob (DEP, depot_plan); daneben läuft das
+Musterdepot mit 5.000 € auf Papier ab dem 30.11.2026 (paper).
 
 Der Filter läuft im Tageslauf über eine feste Auswahl von Titeln aus dem KI- und Halbleiterumfeld, den großen Titeln
 starker Sektoren (SECTORS) und allen verfolgten Aktien. Je Titel entstehen Bausteine von 0 bis 1, daraus die Passung
@@ -571,7 +571,7 @@ def build(store, pf, out, extra, push, sp, fg=None, semis=None, mfg=None, sector
                      "Depot Jakob: %s zum Monatsende nach der KI-Strategie.\nKeine Anlageberatung." % w)
     if trades and pp:          # Umschichtung zum Monatsende (nicht beim Start)
         nm = lambda act: ", ".join(names.get(t["key"], t["key"].split(":", 1)[1]) for t in trades if t["act"] == act)
-        body = "Ideal-Depot umgeschichtet und gleich gewichtet." + (" Verkauft: %s." % nm("Verkauf") if nm("Verkauf") else "") \
+        body = "Musterdepot umgeschichtet und gleich gewichtet." + (" Verkauft: %s." % nm("Verkauf") if nm("Verkauf") else "") \
             + (" Gekauft: %s." % nm("Kauf") if nm("Kauf") else "")
         push(pf, "KI-Strategie: Monatsende", body + "\nKeine Anlageberatung.")
     log("KI-Strategie: %d Titel bewertet, %d im Ideal-Depot" % (len(rows), len(ib["items"])))
