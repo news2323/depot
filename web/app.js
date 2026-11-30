@@ -247,13 +247,18 @@ function priceAt(key, day) {
 const depots = () => (S.pf.depots && S.pf.depots.length ? S.pf.depots : [{id: 'main', name: 'Hauptdepot'}]);
 const depOf = t => t.depot || 'main';
 const depName = id => (depots().find(d => d.id === id) || {}).name || id;
-try { S.dep = localStorage.getItem('depot_dep') || 'all'; } catch (e) { S.dep = 'all'; }
+// Unterdepots (Jakobs Wunsch vom 30.11.2026): Momentum gehört zu Jakob. In Übersicht und Positionen zählt es unter „Jakob“ mit,
+// für die Strategien und beim Prüfen eines Verkaufs bleiben die Depots getrennt (calcFor, exakt).
+const SUB_DEP = {momentum: 'jakob'};
+const topDep = id => SUB_DEP[id] || id;
+const depLabel = id => SUB_DEP[id] ? `${depName(SUB_DEP[id])} · ${depName(id)}` : depName(id);
+try { S.dep = topDep(localStorage.getItem('depot_dep') || 'all'); } catch (e) { S.dep = 'all'; }
 try { S.hide = localStorage.getItem('depot_hide') === '1'; } catch (e) { S.hide = false; }
 function setDep(id) { S.dep = id; S.calc = null; try { localStorage.setItem('depot_dep', id); } catch (e) { /* egal */ } }
 function calc() {
   if (S.calc) return S.calc;
   if (S.dep !== 'all' && !depots().some(d => d.id === S.dep)) S.dep = 'all';
-  const txs = (S.pf.transactions || []).filter(t => S.dep === 'all' || depOf(t) === S.dep).map(t => Object.assign({}, t, {day: isoToDay(t.date), key: keyOf(t.kind, t.symbol),
+  const exact = S._exact, txs = (S.pf.transactions || []).filter(t => S.dep === 'all' || (exact ? depOf(t) : topDep(depOf(t))) === S.dep).map(t => Object.assign({}, t, {day: isoToDay(t.date), key: keyOf(t.kind, t.symbol),
     qty: +t.qty || 0, price: +t.price || 0, fee: +t.fee || 0, currency: t.currency || 'EUR'}))
     .filter(t => !isNaN(t.day)).sort((a, b) => a.day - b.day || (a.type === 'buy' ? -1 : 1));
   // Positionen (FIFO)
@@ -828,7 +833,7 @@ const momOf = key => D(key).mom || null;
 // Angst und Gier: aus screen.json, wenn es neuer ist als daily.json (der Kurslauf rechnet alle 15 Minuten neu)
 const marketFg = () => (S.screen && (S.screen.updated || '') > (S.daily.updated || '') && S.screen.mfg) || S.daily.market_fg;
 const FEAR = 25;
-function calcFor(dep) { const sd = S.dep, sc = S.calc; S.dep = dep; S.calc = null; const r = calc(); S.dep = sd; S.calc = sc; return r; }
+function calcFor(dep) { const sd = S.dep, sc = S.calc; S.dep = dep; S.calc = null; S._exact = true; const r = calc(); S._exact = false; S.dep = sd; S.calc = sc; return r; }
 // Strategie nur für das Teildepot Jakob (Jakobs Wunsch vom 22.11.2026): Ideal-Depot, Wort je Titel, Monatsrate, Regel-Check.
 // Hauptdepot und Fenja bleiben außen vor. Zwischenergebnisse gelten für eine Darstellung (render setzt sie zurück).
 const STRAT_DEP = 'momentum';   // seit 30.11.2026 (vorher Depot Jakob, das jetzt der KI-Strategie folgt: KI_DEP)

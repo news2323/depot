@@ -25,7 +25,7 @@ const card = (title, sub, inner, extra = '', cls = '') => `<section class="card 
 const tile = (l, v, n = '', cls = '') => `<div class="tile"><div class="l">${l}</div><div class="v num ${cls}">${v}</div>${n ? `<div class="n">${n}</div>` : ''}</div>`;
 const stat = (l, v, n = '', cls = '') => `<div class="stat"><div class="l">${l}</div><div class="v num ${cls}">${v}</div>${n ? `<div class="n">${n}</div>` : ''}</div>`;
 // Auswahl der Teildepots (nur wenn es mehr als eines gibt): Alle, dann je Depot
-const depSeg = () => depots().length < 2 ? '' : `<div class="seg depseg">${[{id: 'all', name: 'Alle'}, ...depots()].map(d =>
+const depSeg = () => depots().filter(d => !SUB_DEP[d.id]).length < 2 ? '' : `<div class="seg depseg">${[{id: 'all', name: 'Alle'}, ...depots().filter(d => !SUB_DEP[d.id])].map(d =>
   `<button data-act="dep" data-v="${esc(d.id)}" class="${d.id === S.dep ? 'on' : ''}">${esc(d.name)}</button>`).join('')}</div>`;
 const seg = (act, opts, cur) => `<div class="seg">${opts.map(o => `<button data-act="${act}" data-v="${o}" class="${o === cur ? 'on' : ''}">${o}</button>`).join('')}</div>`;
 const MODES = {kauf: 'Seit Kauf', positionen: 'Heutige Positionen'};
@@ -478,7 +478,7 @@ function vDepot(c) {
     ${divCard(c)}
     <details class="card fold"><summary><div><h2>Buchungen</h2><p class="sub">${txs.length} eingetragene Käufe und Verkäufe</p></div><span class="chev"></span></summary>
       ${txs.length ? `<div class="rows">${txs.map(t => `<button class="row" data-act="edittx" data-id="${esc(t.id)}"><div class="l">
-      <div class="t">${tag(t.key)}<span>${t.type === 'buy' ? 'Kauf' : 'Verkauf'}${t.source && t.source !== 'manual' ? ' · ' + esc(t.source) : ''}${depots().length > 1 && S.dep === 'all' ? ' · ' + esc(depName(depOf(t))) : ''}</span></div><div class="m num">${dateDe(t.date)} · ${nf(t.qty, t.qty % 1 ? 4 : 0)} × ${money(t.price, t.currency)}</div></div>
+      <div class="t">${tag(t.key)}<span>${t.type === 'buy' ? 'Kauf' : 'Verkauf'}${t.source && t.source !== 'manual' ? ' · ' + esc(t.source) : ''}${depots().length > 1 && (S.dep === 'all' || SUB_DEP[depOf(t)]) ? ' · ' + esc(depLabel(depOf(t))) : ''}</span></div><div class="m num">${dateDe(t.date)} · ${nf(t.qty, t.qty % 1 ? 4 : 0)} × ${money(t.price, t.currency)}</div></div>
       <div class="r"><span class="chip ${t.type === 'buy' ? 'good' : 'bad'}">${t.type === 'buy' ? '−' : '+'}${S.hide ? MASK : money(t.qty * t.price, t.currency)}</span></div></button>`).join('')}</div>` : '<p class="empty">Noch keine Buchungen.</p>'}
       <p class="hint">Der direkte Import aus Trade Republic oder comdirect ist vorbereitet, aber noch nicht aktiv. Jede Buchung merkt sich ihre Herkunft.</p></details>
   </div>`;
@@ -915,7 +915,7 @@ function stratChecks(ib) {
 function stratSteps(ib) {
   const jh = jakobHeld(), empty = !Object.keys(jh).length, keys = [...new Set([...ib.items.map(x => x.key), ...Object.keys(jh)])];
   const rs = keys.map(k => ({key: k, show: jh[k] && jh[k].via ? jh[k].via[0] : k, r: ruleOf(k)})).filter(x => x.r).map(x => Object.assign(x, {amt: x.r.eur}));
-  const grp = w => rs.filter(x => x.r.word === w), me = meTxt(), dep = esc(depName(STRAT_DEP));
+  const grp = w => rs.filter(x => x.r.word === w), me = meTxt(), dep = esc(depLabel(STRAT_DEP));
   const steps = [], now = grp('Verkaufen').filter(x => x.r.when === 'sofort'), later = grp('Verkaufen').filter(x => x.r.when !== 'sofort');
   if (now.length) steps.push(['Sofort verkaufen', 'Stopp erreicht', stepRows(now)]);
   // Rest vom Startbetrag (Jakobs Wunsch vom 24.11.2026): Stehen zum Monatsende Käufe an, bezahlen Verkäufe und Rest sie; sonst
@@ -1563,7 +1563,7 @@ function formTx(t, key) {
   const e = t || {}, [k0, s0] = key ? key.split(':') : [e.kind || 'stock', e.symbol || ''];
   openSheet(sheetTop(t ? 'Buchung ändern' : 'Kauf oder Verkauf') + `<section class="card"><form id="f-tx" data-id="${esc(e.id || '')}">
     <div class="f"><label>Vorgang</label><select name="type">${opt('buy', 'Kauf', e.type || 'buy')}${opt('sell', 'Verkauf', e.type)}</select></div>
-    ${depots().length > 1 ? `<div class="f"><label>Depot</label><select name="depot">${depots().map(d => opt(d.id, d.name, t ? depOf(e) : (S.dep !== 'all' ? S.dep : 'main'))).join('')}</select></div>` : ''}${symField(k0, s0)}
+    ${depots().length > 1 ? `<div class="f"><label>Depot</label><select name="depot">${depots().map(d => opt(d.id, depLabel(d.id), t ? depOf(e) : (S.dep !== 'all' ? S.dep : 'main'))).join('')}</select></div>` : ''}${symField(k0, s0)}
     <div class="f2"><div class="f"><label>Datum</label><input type="date" name="date" required value="${esc(e.date || new Date().toISOString().slice(0, 10))}"></div>
     <div class="f"><label>Stückzahl</label><input name="qty" required inputmode="decimal" placeholder="10" value="${e.qty ?? ''}"></div></div>
     <div class="f2"><div class="f"><label>Preis je Stück</label><input name="price" required inputmode="decimal" placeholder="150,00" value="${e.price ?? ''}"></div>
@@ -1645,7 +1645,7 @@ document.addEventListener('click', async ev => {
   else if (act === 'scx') { S.scx = S.scx === key ? null : key; if (S.tab !== 'strat') { S.tab = 'strat'; S.scf = 'Alle'; S.scAll = true; } render(); }
   else if (act === 'scwatch') { const [k, sy] = key.split(':'); S.pf.watchlist.push({id: uid(), kind: k, symbol: sy, name: nameOf(key)}); await savePf('Auf der Watchlist. Kennzahlen und Recherche kommen mit dem nächsten Tageslauf.'); }
   else if (act === 'smk') { S.smk = v === 'Bitcoin' ? 'btc' : 'stocks'; render(); }
-  else if (act === 'dep') { setDep(v); render(); }
+  else if (act === 'dep') { setDep(topDep(v)); render(); }
   else if (act === 'alloc') { S.alloc = v; render(); }
   else if (act === 'secb') { S.secb = v; render(); }
   else if (act === 'grokcopy') { // Kopieren und Öffnen im selben Tipp, sonst blockt Safari das neue Fenster
@@ -1702,9 +1702,8 @@ document.addEventListener('submit', async ev => {
     if (!(qty > 0) || !(price >= 0)) return toast('Stückzahl und Preis prüfen');
     const t = {id: f.dataset.id || uid(), type: d.type, kind, symbol, date: d.date, qty, price, currency: d.currency, fee, note: d.note.trim(), source: 'manual'};
     if (d.depot) t.depot = d.depot;
-    if (d.type === 'sell') { const keep = S.dep; setDep(t.depot || 'main');   // Bestand im Depot der Buchung prüfen
-      const p = calc().pos.find(x => x.key === keyOf(kind, symbol)), old = S.pf.transactions.find(x => x.id === t.id);
-      setDep(keep);
+    if (d.type === 'sell') {    // Bestand im Depot der Buchung prüfen (Unterdepot exakt)
+      const p = calcFor(t.depot || 'main').pos.find(x => x.key === keyOf(kind, symbol)), old = S.pf.transactions.find(x => x.id === t.id);
       if (!p || p.qty + (old && old.type === 'sell' ? old.qty : 0) < qty - 1e-9) return toast('So viele Stück hast du in diesem Depot nicht'); }
     const i = S.pf.transactions.findIndex(x => x.id === t.id);
     if (i >= 0) S.pf.transactions[i] = Object.assign({}, S.pf.transactions[i], t); else S.pf.transactions.push(t);
