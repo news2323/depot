@@ -237,7 +237,7 @@ class YahooFundamentals:
             "target_high": raw("financialData", "targetHighPrice"),
             "analysts": raw("financialData", "numberOfAnalystOpinions"),
             "recommendation": (d.get("financialData") or {}).get("recommendationKey"),
-            "revenue_growth": raw("financialData", "revenueGrowth"), "revenue": raw("financialData", "totalRevenue"),
+            "revenue_growth": raw("financialData", "revenueGrowth"),
             "earnings_growth": raw("financialData", "earningsGrowth"),
             "margin": raw("financialData", "profitMargins"),
             "op_margin": raw("financialData", "operatingMargins"), "roe": raw("financialData", "returnOnEquity"),

@@ -33,7 +33,7 @@ const CMP = {Gesamt: 'Dein Depot', Aktien: 'Deine Aktien und ETFs', Krypto: 'Dei
 
 function render() {
   if (!LOCAL && !cfg) return renderSetup();
-  S._jb = null; S._kd = undefined; S._kp = undefined; S._vb = undefined; S._vp = undefined; S._ideal = undefined; S._rules = null; S._alias = null; S._since = null;   // Depot Momentum, Ziel, Depot Jakob, Wort je Titel neu rechnen
+  S._jb = null; S._kd = undefined; S._kp = undefined; S._ideal = undefined; S._rules = null; S._alias = null; S._since = null;   // Depot Momentum, Ziel, Depot Jakob, Wort je Titel neu rechnen
   const c = calc(), now = new Date(), upd = S.market.updated;
   const stale = upd && Date.now() - Date.parse(upd) > 45 * 6e4;
   if (!TABS.some(t => t[0] === S.tab)) S.tab = 'home';
@@ -393,8 +393,6 @@ function drawCharts() {
   if (cj) drawJakob(cj);
   const cki = $('#ch-ki');
   if (cki) drawKi(cki);
-  const cva = $('#ch-val');
-  if (cva) drawVal(cva);
   const cr = $('#ch-rule');
   if (cr && S._rsim) drawRuleChart(cr, S._rsim);
   const chs = $('#ch-smart'), smx = (S.smart || {})[(S.smart || {})[S.smk] ? S.smk : 'stocks'];
@@ -1178,17 +1176,15 @@ function vStrat(c) {
 try { S.st2 = localStorage.getItem('depot_st2') || 'mom'; } catch (e) { S.st2 = 'mom'; }
 try { S.kv = localStorage.getItem('depot_kv') || 'Heute'; } catch (e) { S.kv = 'Heute'; }
 function stratSwitch() {
-  const jb = jakobBook(), mh = jb.held.some(p => p.value > 0), cap = +ansOf('capital') || 5000, kd = kiDepBook(), vb = valBook();
+  const jb = jakobBook(), mh = jb.held.some(p => p.value > 0), cap = +ansOf('capital') || 5000, kd = kiDepBook();
   const one = (id, name, desc, dep, val, note, cls = '') => `<button class="sw2-card ${S.st2 === id ? 'on' : ''}" data-act="st2" data-v="${id}" aria-pressed="${S.st2 === id}">
       <span class="sw2-name">${name}</span><span class="sw2-desc">${desc}</span><span class="sw2-dep">Depot ${esc(depName(dep))}</span><span class="sw2-val num">${val}</span><span class="sw2-chg num ${cls}">${note}</span></button>`;
   return `<div class="sw2" role="group" aria-label="Strategie wählen">${one('mom', 'Wachstums-Momentum', `Die ${nSlots()} stärksten Aktien weltweit im Aufwärtstrend`, STRAT_DEP,
       mh ? eur(jb.value, 0) : 'Noch leer', mh ? `${pctS(jb.pnlPct, 1)} seit Kauf` : `Start mit ${eur(cap, 0)}`, mh ? sign(jb.pnl) : '')}
     ${one('ki', 'KI-Strategie', 'Bis zu 7 Aktien aus KI und Halbleitern nach Passung', KI_DEP,
-      kd ? eur(kd.value, 0) : 'Noch leer', kd ? `${pctS(kd.pnlPct, 1)} seit Kauf` : `Start mit ${eur(KI_CAP, 0)}`, kd ? sign(kd.pnl) : '')}
-    ${one('val', 'Tech-Value', 'Wachsende Tech-Firmen zum günstigsten Preis fürs Wachstum (PEG)', VAL_DEP,
-      vb.empty ? 'Noch leer' : eur(vb.value, 0), vb.empty ? `Start mit ${eur(VAL_CAP, 0)}` : `${pctS(vb.pnlPct, 1)} seit Kauf`, vb.empty ? '' : sign(vb.pnl))}</div>`;
+      kd ? eur(kd.value, 0) : 'Noch leer', kd ? `${pctS(kd.pnlPct, 1)} seit Kauf` : `Start mit ${eur(KI_CAP, 0)}`, kd ? sign(kd.pnl) : '')}</div>`;
 }
-function vStrategies(c) { return stratSwitch() + (S.st2 === 'ki' ? vKi(c) : S.st2 === 'val' ? vVal(c) : vStrat(c)); }
+function vStrategies(c) { return stratSwitch() + (S.st2 === 'ki' ? vKi(c) : vStrat(c)); }
 
 
 const KV = ['Heute', 'Kandidaten', 'Regeln'];
@@ -1359,118 +1355,6 @@ function kiCompareCard() {
     ${r('Dein Depot', 'Depot Momentum (Startbetrag 5.000 €)', 'Depot Jakob (Startbetrag 5.000 €)')}
     </tbody></table></div>`, '', 'span5');
 }
-/* ---------------------------------------------------------------- Tech-Value (Jakobs Wunsch vom 4.12.2026)
-   Dritte Strategie: Value Investing in wachsende Tech-Firmen, eigenes Depot Tech-Value (Unterdepot von Jakob). Daten aus
-   value.json (tracker/value.py), Plan aus valPlan in app.js. Reiter wie bei den anderen: Heute, Kandidaten, Regeln. */
-try { S.vv = localStorage.getItem('depot_vv') || 'Heute'; } catch (e) { S.vv = 'Heute'; }
-const VV = ['Heute', 'Kandidaten', 'Regeln'];
-const valBadge = r => !r || r.rating == null ? '<span class="score none">–</span>' : `<span class="score t${tierOf(r.rating)}" title="${r.rating} von 10 Punkten">${r.rating}</span>`;
-const pegTxt = v => v == null ? '–' : nf(v, 2);
-function vVal(c) {
-  const v = S.val;
-  if (!v || !v.list) return `<div class="g12">${card('Tech-Value', 'Noch keine Daten', '<p class="empty">Tech-Value rechnet mit dem nächsten Tageslauf. Danach stehen hier dein Depot, Kandidaten und Regeln.</p>', '', 'span12')}</div>`;
-  const t = VV.includes(S.vv) ? S.vv : 'Heute', ok = v.list.filter(r => r.ok).length;
-  const meta = {Heute: 'Was zu tun ist', Kandidaten: `${ok} von ${v.list.length} erfüllen die Filter`, Regeln: 'Regeln und Backtest'};
-  const nav = `<nav class="sx-tabs" role="tablist">${VV.map(x => `<button role="tab" aria-selected="${x === t}" data-act="vv" data-v="${x}" class="${x === t ? 'on' : ''}"><b>${x}</b><small>${esc(meta[x])}</small></button>`).join('')}</nav>`;
-  const body = t === 'Kandidaten' ? valCandCard() : t === 'Regeln' ? valRulesCard() + valBtCard() : valTop() + valPlanCard();
-  return `<div class="strat">${nav}<div class="g12">${body}</div><p class="hint" style="margin-top:14px">Tech-Value: gilt für das Depot ${esc(depLabel(VAL_DEP))}. Regelbasierte Faustregel, keine Anlageberatung.</p></div>`;
-}
-// Kopf: Depot Tech-Value mit Wert, Gewinn seit Kauf, angelegt vom Startbetrag; leer: Startbetrag und Lage der Auswahl
-function valTop() {
-  const v = S.val, p = valPlan(), b = p.b, ib = p.ib;
-  const kpis = `<div class="sx-kpis">
-      ${kpiBox('Angelegt', `${eur(b.cost, 0)}<small> / ${eur(b.cap, 0)}</small>`, b.cash >= 1 ? `noch ${eur(b.cash, 0)} frei` : 'Startbetrag angelegt', `<i class="sx-bar"><i style="width:${Math.min(100, b.cost / b.cap * 100)}%"></i></i>`)}
-      ${kpiBox('Titel', `${b.held.length}<small> / ${ib.n}</small>`, 'im Depot / Plätze')}
-      ${kpiBox('Kandidaten', `${ib.ok}<small> / ${v.list.length}</small>`, 'erfüllen alle Filter')}
-      ${kpiBox('Nächste Prüfung', meTxt(), 'zum Monatsende')}</div>`;
-  const lead = b.empty ? `<div class="sx-val">Noch leer</div><div class="sx-chgs"><span>Startbetrag ${eur(VAL_CAP, 0)}<small>für ${ib.n} Titel zu je ${eur(p.per, 0)}</small></span></div>`
-    : `<div class="sx-val num">${eur(b.value, 0)}</div><div class="sx-chgs"><span class="num ${sign(b.pnl)}">${eurS(b.pnl)} · ${pctS(b.pnlPct, 1)}<small>seit Kauf</small></span>${b.jb.dayEur ? `<span class="num ${sign(b.jb.dayEur)}">${eurS(b.jb.dayEur)}<small>heute</small></span>` : ''}</div>`;
-  const st = ib.items.length < ib.n ? ['warn', 'Teilweise Reserve'] : ['good', 'Tech-Value'];
-  return `<section class="card span12 sx-top"><div class="sx-row"><div><div class="eyebrow">Dein Depot ${esc(depLabel(VAL_DEP))} · Stand ${v.updated ? stampDe(v.updated) : 'heute'}</div>${lead}</div>
-      <span class="sx-status"><i class="sdot ${st[0]}"></i>${esc(st[1])}</span></div>${kpis}
-      ${b.empty ? '' : '<div class="sx-charthead"><h3>Wertentwicklung seit Kauf</h3></div><div class="chart" id="ch-val"></div><div id="lg-val"></div>'}</section>`;
-}
-function drawVal(el) {
-  const b = valBook(), sr = b.jb && b.jb.series;
-  if (!sr || !sr.d || sr.d.length < 2) { el.innerHTML = '<p class="empty">Der Verlauf beginnt mit dem nächsten Handelstag.</p>'; $('#lg-val').innerHTML = ''; return; }
-  const at = f => sr.d.map((d, i) => [d, f(i)]);
-  const s = [{name: 'Depot Tech-Value', color: 'var(--accent)', area: true, pts: at(i => sr.inv[i] ? (sr.v[i] / sr.inv[i] - 1) * 100 : 0)}];
-  if (sr.bench) s.push({name: 'Gleiche Käufe im S&P 500', color: 'var(--ink3)', pts: at(i => sr.inv[i] ? ((sr.as[i] + sr.ks[i]) / sr.inv[i] - 1) * 100 : 0)});
-  lineChart(el, s, {fmt: v => pctS(v, 0), height: 220, label: 'Depot Tech-Value: Gewinn seit Kauf in Prozent, verglichen mit gleichen Käufen im S&P 500', hlines: [{y: 0, label: '', color: 'var(--line2)'}]});
-  $('#lg-val').innerHTML = legend(s);
-}
-function valPlanCard() {
-  const p = valPlan(), b = p.b, me = meTxt(), g = w => p.rows.filter(r => r.w === w), sell = g('Verkaufen'), buy = g('Kaufen'), top = g('Nachkaufen'), hold = g('Halten');
-  const sum = xs => xs.reduce((t, r) => t + r.amt, 0), steps = [], dep = esc(depLabel(VAL_DEP)), when = b.empty ? 'jetzt, Startbetrag anlegen' : 'zum Monatsende, ' + me;
-  if (sell.length) steps.push(['Verkaufen', 'zum Monatsende, ' + me, stepTags(sell) + stepNote(`Ganz verkaufen, zusammen etwa ${eur(sell.reduce((t, r) => t + (r.h ? r.h.value : 0), 0), 0)}. ${sell.map(r => `${esc(shortName(r.key))}: ${esc(r.why)}`).join('. ')}.`)]);
-  if (buy.length) steps.push(['Kaufen', when, stepTags(buy) + stepNote(`${buy.length === 1 ? 'Ein Titel' : buy.length + ' Titel'} zu je ${eur(buy[0].amt, 0)}${buy.length > 1 ? `, zusammen ${eur(sum(buy), 0)}` : ''}${sell.length ? ', bezahlt auch aus dem Erlös der Verkäufe' : ''}. Im Depot „${dep}“ eintragen.`)]);
-  const left = p.avail - sum(buy) - sum(top), rest = left >= 50 ? ` ${eur(left, 0)} bleiben vorerst Reserve.` : '';
-  if (top.length) steps.push(['Aufstocken', 'Startbetrag anlegen', stepTags(top) + stepNote(`Auf ${eur(p.per, 0)} je Titel, zusammen ${eur(sum(top), 0)}.${rest}`)]);
-  else if (rest && buy.length) steps[steps.length - 1][2] += stepNote(rest.trim());
-  if (hold.length) steps.push(['Halten', 'nichts tun', stepTags(hold)]);
-  if (!b.empty && !sell.length) steps.push(['Verkaufen', 'nichts', stepNote('Alle Titel erfüllen die Filter und stehen unter den ersten ' + p.ib.keep + '.')]);
-  const parts = [buy.length && `${buy.length} kaufen`, top.length && `${top.length} aufstocken`, sell.length && `${sell.length} verkaufen`].filter(Boolean);
-  const lead = b.empty ? `Das Depot ist noch leer: ${buy.length} Titel zu je ${eur(p.per, 0)} kaufen, danach wird nur zum Monatsende getauscht.`
-    : `${b.cash >= 1 ? `Noch ${eur(b.cash, 0)} vom Startbetrag frei. ` : ''}Bis zum Monatsende (${me}): ${parts.length ? parts.join(', ') : 'nichts zu tun'}${sell.length ? '' : ', nichts verkaufen'}.`;
-  const rows = p.rows.map(r => posRow({key: r.key, badge: valBadge(r.r), sub: r.r ? `${r.r.branch} · PEG ${pegTxt(r.r.peg)}${r.r.rank ? ' · Rang ' + r.r.rank : ''}` : '',
-    word: r.w, cls: RULE_CLS[r.w] || '', why: r.why, amt: r.w === 'Kaufen' || r.w === 'Nachkaufen' ? r.amt : 0, h: r.h, tgt: r.tgt})).join('');
-  return planCard({has: !b.empty, lead, steps, rows,
-    sub: `Ziel: ${p.ib.n} Plätze zu je ${eur(p.per, 0)} aus dem Startbetrag von ${eur(b.cap, 0)} · günstigstes Wachstum zuerst${p.ib.per ? `, höchstens ${p.ib.per} je Branche` : ''}`,
-    alloc: allocBar(p.rows.filter(r => r.tgt).map(r => ({label: shortName(r.key), have: r.h ? r.h.value : 0, tgt: r.tgt})), Math.max(0, p.ib.n - p.ib.items.length) / p.ib.n, 1 / p.ib.n),
-    legend: '<span class="sx-dk">Zahl links: Punkte 1 bis 10 (10 = deutlich unterbewertet). </span>PEG: KGV geteilt durch das erwartete Gewinnwachstum, je kleiner, desto weniger zahlst du fürs Wachstum. Tippe auf einen Titel für Details. Keine Anlageberatung.'});
-}
-function valCandCard() {
-  const v = S.val, p = valPlan(), held = new Set(p.rows.filter(r => r.h).map(r => r.k)), goal = new Set(p.rows.filter(r => r.tgt).map(r => r.k));
-  const rows = v.list.map(r => ({key: r.key, r})), last = Math.max(0, ...p.ib.items.map(x => x.r.rank || 0));
-  const bad = r => (r.checks || []).filter(c => !c[1]).map(c => c[2]);
-  const mrd = x => x == null ? '–' : nf(x / 1e9, x >= 1e10 ? 0 : 1);
-  const cols = [
-    {id: 'rank', label: 'Rang', cls: 'r', num: true, sort: r => r.r.rank || 999, html: r => r.r.rank ? `<b class="num">${r.r.rank}</b>` : '<span class="ts">–</span>'},
-    {id: 'name', label: 'Titel', cls: 'c-name', sort: r => shortName(r.key).toLowerCase(), html: r => nameCell(r.key, r.r.branch, held.has(r.key) ? '<span class="mom on">im Depot</span>' : goal.has(r.key) ? '<span class="mom near">im Ziel</span>' : p.ib.per && r.r.ok && r.r.rank < last ? `<span class="mom" title="Schon ${p.ib.per} Titel aus ${esc(r.r.branch)} im Ziel">Branche voll</span>` : '')},
-    {id: 'pts', label: 'Punkte', cls: 'r', num: true, sort: r => r.r.rating, html: r => valBadge(r.r)},
-    {id: 'peg', label: 'PEG', cls: 'r', num: true, sort: r => r.r.peg ?? 999, html: r => `<span class="num">${pegTxt(r.r.peg)}</span>`},
-    {id: 'kgv', label: 'KGV', cls: 'r hm', num: true, sort: r => r.r.kgv ?? 999, html: r => `<span class="num">${r.r.kgv == null ? '–' : nf(r.r.kgv, 1)}</span>${r.r.fpe ? '' : r.r.kgv ? '<small class="ts"> akt.</small>' : ''}`},
-    {id: 'g', label: 'Wachstum erw.', cls: 'r hm', num: true, sort: r => r.r.g, html: r => chg(r.r.g, 0)},
-    {id: 'rev', label: 'Umsatz', cls: 'r hm', num: true, sort: r => r.r.rev_g, html: r => chg(r.r.rev_g, 0)},
-    {id: 'size', label: 'Umsatz Mrd. $', cls: 'r hm', num: true, sort: r => r.r.rev_usd, html: r => `<span class="num">${mrd(r.r.rev_usd)}</span>`},
-    {id: 'opm', label: 'Marge', cls: 'r hm', num: true, sort: r => r.r.op_margin, html: r => r.r.op_margin == null ? '<span class="ts">–</span>' : `<span class="num">${nf(r.r.op_margin, 0)} %</span>`},
-    {id: 'ok', label: 'Filter', cls: 'hm', sort: r => r.r.ok ? 0 : bad(r.r).length, html: r => r.r.ok ? '<span class="chip good">erfüllt</span>' : `<span class="small muted">${esc(bad(r.r).join(', '))}</span>`}];
-  return card('Kandidaten nach PEG', `${v.list.length} Tech-Firmen, ${p.ib.ok} erfüllen alle Filter · Rang nur für diese`,
-    tbl('valcand', cols, rows, ['rank', 1]) + `<p class="hint">Filter: Umsatz mindestens ${(v.rule || {}).min_growth || 10} % über Vorjahr, Gewinn, mindestens 1 Mrd. $ Umsatz im Jahr, mindestens ${(v.rule || {}).min_points || 7} von 10 Punkten. Rang nach PEG (erwartetes KGV geteilt durch erwartetes Gewinnwachstum pro Jahr), niedrig zuerst. KGV mit „akt.“: aktuelles statt erwartetes. Keine Anlageberatung.</p>`, '', 'span12');
-}
-function valRulesCard() {
-  const rl = (S.val || {}).rule || {}, step = (t, x) => `<div class="rule">${stIcon('info')}<div><b>${t}</b><div class="x">${x}</div></div></div>`;
-  return card('So wählt Tech-Value', 'Value Investing in wachsende Tech-Firmen', `<div class="rules">
-    ${step('1. Auswahl', 'Rund 85 große Tech-Firmen aus den USA, Europa und Asien in acht Branchen: Cloud und Plattformen (Microsoft, Amazon, Google, Meta, Oracle, Alibaba, Tencent), Software, Internet, Chips, Speicher, Chip-Ausrüstung, Hardware und Netzwerk, IT-Dienste.')}
-    ${step('2. Filter', `Alle vier müssen passen: Umsatz mindestens ${rl.min_growth || 10} % über Vorjahr (gutes Wachstum), Gewinn je Aktie und Betriebsmarge positiv, mindestens 1 Mrd. $ Umsatz im Jahr (gute Umsätze), mindestens ${rl.min_points || 7} von 10 Punkten der Bewertung (KGV, PEG, Geldfluss, eingepreistes Wachstum, Schätzungen).`)}
-    ${step('3. Rangfolge', 'PEG: KGV (erwartet, sonst aktuell) geteilt durch das erwartete Gewinnwachstum pro Jahr. Niedriges PEG heißt: wenig Preis für viel Wachstum. Das günstigste Wachstum steht vorn.')}
-    ${step('4. Ziel', `Die ${rl.n || 5} vordersten${rl.per_branch ? `, höchstens ${rl.per_branch} aus einer Branche` : ', egal aus welcher Branche'}, je ein Fünftel des Startbetrags von ${eur(rl.cap || VAL_CAP, 0)}. Ein leeres Depot kauft sofort.`)}
-    ${step('5. Halten und Verkaufen', `Zum Monatsende. Ein Titel bleibt, solange er alle Filter erfüllt und unter den ersten ${rl.keep || 7} steht; sonst verkaufen und den freien Platz neu besetzen. Kein Stopp, keine regelmäßige Gleichgewichtung.`)}
-    </div><p class="hint">Gilt nur für das Depot ${esc(depLabel(VAL_DEP))}, getrennt von Wachstums-Momentum und KI-Strategie. Keine Anlageberatung.</p>`, '', 'span7');
-}
-// Backtest vom 4.12.2026 (Experiment außerhalb des Repos, Zahlen in CLAUDE.md): Tech-Titel aus S&P 500 und Nasdaq-100 nach damaliger
-// Zusammensetzung, Kennzahlen aus SEC-Berichten ab dem Tag der Veröffentlichung, 6 Stichtage, Kosten 0,1 %.
-const VAL_BT = [['Regel: 5 Titel', 31.7, -48, '26,0 / 37,6', true], ['4 Titel', 34.8, -44, '30,1 / 39,7'],
-  ['6 Titel', 29.9, -41, '26,4 / 33,5'], ['7 Titel', 30.0, -39, '27,2 / 32,8'], ['Höchstens 2 je Branche', 31.5, -48, '26,2 / 36,9'],
-  ['Jeden Monat gleich gewichten', 31.3, -46, '28,3 / 34,4'], ['5 Titel nach Punkten statt PEG', 27.6, -47, '30,1 / 25,3'],
-  ['Alle ab 9 Punkten (1 bis 29 Titel)', 32.7, -39, '38,8 / 26,9'], ['Alle Tech-Titel gleich gewichtet', 17.9, -35, '27,9 / 8,7'],
-  ['Nasdaq-100', 19.4, -35, '28,6 / 11,0'], ['S&P 500', 14.5, -34, '18,4 / 10,7']];
-function valBtCard() {
-  const rows = VAL_BT.map(x => `<tr${x[4] ? ' class="on"' : ''}><td>${x[0]}</td><td class="r num"><b>${nf(x[1], 1)} %</b></td><td class="r num">${nf(x[2], 0).replace('-', '−')} %</td><td class="r num hm">${x[3]}</td></tr>`).join('');
-  return card('Backtest über 10 Jahre', 'Dezember 2016 bis November 2026 · pro Jahr, ohne Steuern', `<div class="tblwrap"><table class="tbl"><thead><tr><th>Variante</th><th class="r">Rendite</th><th class="r">Rückgang</th><th class="r hm">Hälften</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">Tech-Titel aus S&P 500 und Nasdaq-100 nach damaliger Zusammensetzung, Gewinn, Umsatz und Marge aus den Berichten an die SEC ab dem Tag der Veröffentlichung, 6 Stichtage rund ums Monatsende, Kosten 0,1 % je Kauf und Verkauf. Punkte und PEG nachgebaut ohne Analystenschätzungen, Kursziele und Geldfluss: Die App rechnet mit mehr Daten. Hälften: bis und ab Oktober 2021. Vergangene Renditen sagen nichts über künftige. Keine Anlageberatung.</p>`, '', 'span5');
-}
-// Detailansicht: was Tech-Value zu diesem Titel sagt (Titel der Auswahl)
-function valRuleCard(key) {
-  const k = stratKey(key), r = (S.valr || {})[k];
-  if (!r) return '';
-  const p = valPlan(), row = p && p.rows.find(x => x.k === k), w = row ? row.w : null;
-  const chk = (r.checks || []).map(c => `<div class="rule">${stIcon(c[1] ? 'ok' : 'bad')}<div><b>${esc(c[2])}</b></div></div>`).join('');
-  return card(`Depot ${esc(depLabel(VAL_DEP))}`, `Tech-Value · ${esc(r.branch)}${r.rank ? ' · Rang ' + r.rank + ' nach PEG' : ''}`, `<div class="ratehead">${w ? `<span class="chip big ${RULE_CLS[w] || ''}">${w}</span>` : `<span class="chip big">${r.ok ? 'Nicht im Ziel' : 'Filter nicht erfüllt'}</span>`}<div class="ratemain">${row && row.amt >= 1 ? `<div class="ratelabel num">${eur(row.amt, 0)}</div>` : ''}
-    <div class="muted small">${row && row.h ? `Im Depot: ${eur(row.h.value, 0)}` : 'Nicht im Depot'}${row && row.tgt ? ' · Ziel ' + eur(row.tgt, 0) : ''}${row && row.why ? ' · ' + esc(row.why) : ''}</div></div></div>
-    <div class="rules two" style="margin-top:10px">${chk}</div>
-    <p class="tiny muted" style="margin:8px 0 0">PEG ${pegTxt(r.peg)}: KGV ${r.kgv == null ? '–' : nf(r.kgv, 1)} geteilt durch ${r.g == null ? '–' : nf(r.g, 0) + ' %'} erwartetes Gewinnwachstum (${esc(r.g_src || '')}). Was die Regeln sagen, keine Empfehlung. Keine Anlageberatung.</p>`);
-}
 function vInsight(c) {
   const keys = insightKeys(c);
   const stocks = keys.filter(k => !isCoin(k) && !isFund(k)).map(key => ({key}));
@@ -1621,7 +1505,6 @@ function vAsset(key) {
   h += rankCard(key);
   h += ruleCard(key);
   h += kiRuleCard(key);
-  h += valRuleCard(key);
   h += momCard(key);
   h += profileCard(key);
   if (v) { const r = ratingOf(key);
@@ -1755,7 +1638,6 @@ document.addEventListener('click', async ev => {
   else if (act === 'rcm') { S.rcm = v === 'Ziel' ? 'ideal' : 'depot'; render(); }
   else if (act === 'st2') { S.st2 = v; try { localStorage.setItem('depot_st2', v); } catch (e) { /* egal */ } render(); }
   else if (act === 'kv') { S.kv = v; try { localStorage.setItem('depot_kv', v); } catch (e) { /* egal */ } render(); window.scrollTo(0, 0); }
-  else if (act === 'vv') { S.vv = v; try { localStorage.setItem('depot_vv', v); } catch (e) { /* egal */ } render(); window.scrollTo(0, 0); }
   else if (act === 'sv') { S.sv = v; try { localStorage.setItem('depot_sv', v); } catch (e) { /* egal */ } render(); window.scrollTo(0, 0); }
   else if (act === 'scf') { S.scf = v; S.scAll = false; render(); }
   else if (act === 'btv') { S.btv = v; render(); }

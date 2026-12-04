@@ -9,7 +9,7 @@ import datetime
 import sys
 import time
 
-from . import ki, analytics, screen, sources, value
+from . import ki, analytics, screen, sources
 from .common import CLOUD, SourceError, asset_key, empty_portfolio, get_store, http_json, log, now_iso, tracked_assets
 
 BENCH = {"SP500": ("stock", "^GSPC", "S&P 500"), "BTC": ("crypto", "BTC", "Bitcoin"),
@@ -25,8 +25,6 @@ def strategy_assets(store):
     kd = store.get("ki.json") or {}      # KI-Strategie: Ideal-Depot und Papierdepot (Jakobs Wunsch vom 30.11.2026)
     keys += [x.get("key") for x in (kd.get("ideal") or {}).get("items") or []] + [x.get("key") for x in (kd.get("paper") or {}).get("items") or []] \
         + [x.get("key") for x in ((kd.get("depot") or {}).get("ideal") or {}).get("items") or []]
-    vd = store.get("value.json") or {}   # Tech-Value: Ziel (Jakobs Wunsch vom 4.12.2026)
-    keys += [x.get("key") for x in (vd.get("ideal") or {}).get("items") or []]
     return {k: {"kind": "stock", "symbol": k.split(":", 1)[1], "name": ""} for k in keys if k and k.startswith("stock:")}
 
 
@@ -585,7 +583,6 @@ def run_daily(store):
         log("Strategie: Fehler " + type(e).__name__)
     # KI-Strategie (die alte Strategie, zurückgeholt am 30.11.2026): Sektoren, Titel aus KI und Halbleitern, Passung,
     # Ideal-Depot und Papierdepot mit 5.000 € (ki.json)
-    kextra = {}
     try:
         sp_c = (bench.get("SP500") or {}).get("c") or []
         sec_h = {}
@@ -602,14 +599,6 @@ def run_daily(store):
             logo_more.setdefault(r["key"], {"kind": "stock", "symbol": r["symbol"], "name": r.get("name") or ""})
     except Exception as e:
         log("KI-Strategie: Fehler " + type(e).__name__)
-    # Tech-Value (Jakobs Wunsch vom 4.12.2026): Wachstum zum fairen Preis bei Tech-Firmen, eigenes Depot (value.json)
-    try:
-        have = dict(out, **kextra)
-        vdoc = value.build(store, pf, have, value.fetch(have, yf, market_6m), push, fx=(store.get("market.json") or {}).get("fx"))
-        for r in vdoc["list"]:
-            logo_more.setdefault(r["key"], {"kind": "stock", "symbol": r["symbol"], "name": r.get("name") or ""})
-    except Exception as e:
-        log("Tech-Value: Fehler " + type(e).__name__)
     update_logos(store, dict(logo_more, **assets), dict({k: {"name": v["name"]} for k, v in logo_more.items()}, **out), meta)
     # Branchen der großen Indizes als Vergleich für die Sektoren des Depots (über die ETFs URTH und SPY)
     sector_bench = {}
