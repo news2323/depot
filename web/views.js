@@ -1415,7 +1415,7 @@ function valPlanCard() {
   const rows = p.rows.map(r => posRow({key: r.key, badge: valBadge(r.r), sub: r.r ? `${r.r.branch} · PEG ${pegTxt(r.r.peg)}${r.r.rank ? ' · Rang ' + r.r.rank : ''}` : '',
     word: r.w, cls: RULE_CLS[r.w] || '', why: r.why, amt: r.w === 'Kaufen' || r.w === 'Nachkaufen' ? r.amt : 0, h: r.h, tgt: r.tgt})).join('');
   return planCard({has: !b.empty, lead, steps, rows,
-    sub: `Ziel: ${p.ib.n} Plätze zu je ${eur(p.per, 0)} aus dem Startbetrag von ${eur(b.cap, 0)} · günstigstes Wachstum zuerst, höchstens ${p.ib.per} je Branche`,
+    sub: `Ziel: ${p.ib.n} Plätze zu je ${eur(p.per, 0)} aus dem Startbetrag von ${eur(b.cap, 0)} · günstigstes Wachstum zuerst${p.ib.per ? `, höchstens ${p.ib.per} je Branche` : ''}`,
     alloc: allocBar(p.rows.filter(r => r.tgt).map(r => ({label: shortName(r.key), have: r.h ? r.h.value : 0, tgt: r.tgt})), Math.max(0, p.ib.n - p.ib.items.length) / p.ib.n, 1 / p.ib.n),
     legend: '<span class="sx-dk">Zahl links: Punkte 1 bis 10 (10 = deutlich unterbewertet). </span>PEG: KGV geteilt durch das erwartete Gewinnwachstum, je kleiner, desto weniger zahlst du fürs Wachstum. Tippe auf einen Titel für Details. Keine Anlageberatung.'});
 }
@@ -1426,7 +1426,7 @@ function valCandCard() {
   const mrd = x => x == null ? '–' : nf(x / 1e9, x >= 1e10 ? 0 : 1);
   const cols = [
     {id: 'rank', label: 'Rang', cls: 'r', num: true, sort: r => r.r.rank || 999, html: r => r.r.rank ? `<b class="num">${r.r.rank}</b>` : '<span class="ts">–</span>'},
-    {id: 'name', label: 'Titel', cls: 'c-name', sort: r => shortName(r.key).toLowerCase(), html: r => nameCell(r.key, r.r.branch, held.has(r.key) ? '<span class="mom on">im Depot</span>' : goal.has(r.key) ? '<span class="mom near">im Ziel</span>' : r.r.ok && r.r.rank < last ? `<span class="mom" title="Schon ${p.ib.per} Titel aus ${esc(r.r.branch)} im Ziel">Branche voll</span>` : '')},
+    {id: 'name', label: 'Titel', cls: 'c-name', sort: r => shortName(r.key).toLowerCase(), html: r => nameCell(r.key, r.r.branch, held.has(r.key) ? '<span class="mom on">im Depot</span>' : goal.has(r.key) ? '<span class="mom near">im Ziel</span>' : p.ib.per && r.r.ok && r.r.rank < last ? `<span class="mom" title="Schon ${p.ib.per} Titel aus ${esc(r.r.branch)} im Ziel">Branche voll</span>` : '')},
     {id: 'pts', label: 'Punkte', cls: 'r', num: true, sort: r => r.r.rating, html: r => valBadge(r.r)},
     {id: 'peg', label: 'PEG', cls: 'r', num: true, sort: r => r.r.peg ?? 999, html: r => `<span class="num">${pegTxt(r.r.peg)}</span>`},
     {id: 'kgv', label: 'KGV', cls: 'r hm', num: true, sort: r => r.r.kgv ?? 999, html: r => `<span class="num">${r.r.kgv == null ? '–' : nf(r.r.kgv, 1)}</span>${r.r.fpe ? '' : r.r.kgv ? '<small class="ts"> akt.</small>' : ''}`},
@@ -1444,14 +1444,14 @@ function valRulesCard() {
     ${step('1. Auswahl', 'Rund 85 große Tech-Firmen aus den USA, Europa und Asien in acht Branchen: Cloud und Plattformen (Microsoft, Amazon, Google, Meta, Oracle, Alibaba, Tencent), Software, Internet, Chips, Speicher, Chip-Ausrüstung, Hardware und Netzwerk, IT-Dienste.')}
     ${step('2. Filter', `Alle vier müssen passen: Umsatz mindestens ${rl.min_growth || 10} % über Vorjahr (gutes Wachstum), Gewinn je Aktie und Betriebsmarge positiv, mindestens 1 Mrd. $ Umsatz im Jahr (gute Umsätze), mindestens ${rl.min_points || 7} von 10 Punkten der Bewertung (KGV, PEG, Geldfluss, eingepreistes Wachstum, Schätzungen).`)}
     ${step('3. Rangfolge', 'PEG: KGV (erwartet, sonst aktuell) geteilt durch das erwartete Gewinnwachstum pro Jahr. Niedriges PEG heißt: wenig Preis für viel Wachstum. Das günstigste Wachstum steht vorn.')}
-    ${step('4. Ziel', `Die ${rl.n || 5} vordersten, höchstens ${rl.per_branch || 2} aus einer Branche, je ein Fünftel des Startbetrags von ${eur(rl.cap || VAL_CAP, 0)}. Ein leeres Depot kauft sofort.`)}
+    ${step('4. Ziel', `Die ${rl.n || 5} vordersten${rl.per_branch ? `, höchstens ${rl.per_branch} aus einer Branche` : ', egal aus welcher Branche'}, je ein Fünftel des Startbetrags von ${eur(rl.cap || VAL_CAP, 0)}. Ein leeres Depot kauft sofort.`)}
     ${step('5. Halten und Verkaufen', `Zum Monatsende. Ein Titel bleibt, solange er alle Filter erfüllt und unter den ersten ${rl.keep || 7} steht; sonst verkaufen und den freien Platz neu besetzen. Kein Stopp, keine regelmäßige Gleichgewichtung.`)}
     </div><p class="hint">Gilt nur für das Depot ${esc(depLabel(VAL_DEP))}, getrennt von Wachstums-Momentum und KI-Strategie. Keine Anlageberatung.</p>`, '', 'span7');
 }
 // Backtest vom 4.12.2026 (Experiment außerhalb des Repos, Zahlen in CLAUDE.md): Tech-Titel aus S&P 500 und Nasdaq-100 nach damaliger
 // Zusammensetzung, Kennzahlen aus SEC-Berichten ab dem Tag der Veröffentlichung, 6 Stichtage, Kosten 0,1 %.
-const VAL_BT = [['Regel: 5 Titel, höchstens 2 je Branche', 31.5, -48, '26,2 / 36,9', true], ['4 Titel', 34.4, -44, '29,1 / 39,8'],
-  ['6 Titel', 28.8, -41, '26,2 / 31,5'], ['7 Titel', 27.9, -40, '25,3 / 30,6'], ['Ohne Grenze je Branche', 31.7, -48, '26,0 / 37,6'],
+const VAL_BT = [['Regel: 5 Titel', 31.7, -48, '26,0 / 37,6', true], ['4 Titel', 34.8, -44, '30,1 / 39,7'],
+  ['6 Titel', 29.9, -41, '26,4 / 33,5'], ['7 Titel', 30.0, -39, '27,2 / 32,8'], ['Höchstens 2 je Branche', 31.5, -48, '26,2 / 36,9'],
   ['Jeden Monat gleich gewichten', 31.3, -46, '28,3 / 34,4'], ['5 Titel nach Punkten statt PEG', 27.6, -47, '30,1 / 25,3'],
   ['Alle ab 9 Punkten (1 bis 29 Titel)', 32.7, -39, '38,8 / 26,9'], ['Alle Tech-Titel gleich gewichtet', 17.9, -35, '27,9 / 8,7'],
   ['Nasdaq-100', 19.4, -35, '28,6 / 11,0'], ['S&P 500', 14.5, -34, '18,4 / 10,7']];

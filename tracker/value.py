@@ -8,7 +8,7 @@ Regel (nach dem Backtest vom 4.12.2026, Experiment außerhalb des Repos, siehe C
   1 Mrd. $ Umsatz im Jahr, mindestens 7 von 10 Punkten der Bewertung (analytics.stock_valuation).
 - Rangfolge: PEG = KGV (erwartet, sonst aktuell) geteilt durch das erwartete Gewinnwachstum (analytics.expected_growth),
   das günstigste Wachstum zuerst.
-- Ziel: 5 Titel (N_POS), höchstens 2 je Branche (PER_BRANCH), gleicher Betrag je Titel. Ein gehaltener Titel bleibt,
+- Ziel: 5 Titel (N_POS), ohne Grenze je Branche (Jakobs Wunsch vom 4.12.2026, PER_BRANCH = None), gleicher Betrag je Titel. Ein gehaltener Titel bleibt,
   solange er die Filter erfüllt und unter den ersten 7 (N_POS + KEEP_EXTRA) steht. Getauscht wird zum Monatsende.
 Gleiche Wörter und Beträge in web/app.js (valPlan) und web/views.js. Ergebnis in value.json.
 
@@ -30,9 +30,9 @@ UNIVERSE = (
     ("IT-Dienste", ("ACN", "IBM")),
 )
 BRANCH = {sym: name for name, syms in UNIVERSE for sym in syms}
-N_POS = 5            # Titel im Ziel (Backtest mit Grenze je Branche: 4 / 5 / 6 / 7 = 34,4 / 31,5 / 28,8 / 27,9 % pro Jahr)
+N_POS = 5            # Titel im Ziel (Backtest: 4 / 5 / 6 / 7 = 34,8 / 31,7 / 29,9 / 30,0 % pro Jahr)
 KEEP_EXTRA = 2       # gehalten bis Rang N_POS + 2
-PER_BRANCH = 2       # höchstens 2 Titel je Branche (sonst heute fast nur Speicher-Titel auf dem Gipfel ihres Zyklus)
+PER_BRANCH = None    # keine Grenze je Branche (Jakobs Wunsch vom 4.12.2026; mit 2 je Branche 31,5 statt 31,7 % pro Jahr)
 MIN_POINTS = 7       # Punkte der Bewertung, 7 = eher unterbewertet
 MIN_GROWTH = 10      # Umsatz in % über Vorjahr
 MIN_REV = 1e9        # Umsatz im Jahr in Dollar
@@ -110,14 +110,14 @@ def row(sym, e):
 
 def ideal(rows, held):
     """Ziel: gehaltene Titel bleiben bis Rang N_POS + KEEP_EXTRA, solange sie die Filter erfüllen; freie Plätze bekommen die
-    Titel mit dem niedrigsten PEG, höchstens PER_BRANCH je Branche. Gleiche Regel in web/app.js (valPlan, nur Anzeige)."""
+    Titel mit dem niedrigsten PEG (höchstens PER_BRANCH je Branche, wenn gesetzt). Gleiche Regel in web/app.js (valPlan, nur Anzeige)."""
     ok = sorted([r for r in rows if r["ok"]], key=lambda r: (r["peg"], -(r["score"] or 0)))
     for i, r in enumerate(ok):
         r["rank"] = i + 1
     pick = []
 
     def room(r):
-        return sum(1 for p in pick if p["branch"] == r["branch"]) < PER_BRANCH
+        return not PER_BRANCH or sum(1 for p in pick if p["branch"] == r["branch"]) < PER_BRANCH
     for r in ok:
         if r["key"] in held and r["rank"] <= N_POS + KEEP_EXTRA and len(pick) < N_POS:
             pick.append({"key": r["key"], "via": "halten", "branch": r["branch"]})

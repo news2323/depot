@@ -1122,7 +1122,7 @@ function kiDepBook() {
 /* ---------------------------------------------------------------- Tech-Value (Jakobs Wunsch vom 4.12.2026)
    Dritte Strategie: Value Investing in wachsende Tech-Firmen (tracker/value.py → value.json), eigenes Depot Tech-Value, ein
    Unterdepot von Jakob. Ziel: die 5 Titel mit dem niedrigsten PEG unter denen, die alle Filter erfüllen (Umsatz +10 %, Gewinn,
-   1 Mrd. $ Umsatz, 7 Punkte), höchstens 2 je Branche; gehaltene bleiben bis Rang 7. Gleiche Regel in tracker/value.py (ideal):
+   1 Mrd. $ Umsatz, 7 Punkte), ohne Grenze je Branche (Jakobs Wunsch vom 4.12.2026); gehaltene bleiben bis Rang 7. Gleiche Regel in tracker/value.py (ideal):
    beide Stellen ändern. Startbetrag 5.000 € (value.CAP_EUR). */
 const VAL_DEP = 'value', VAL_CAP = 5000;
 function valBook() {
@@ -1132,12 +1132,12 @@ function valBook() {
   return (S._vb = {has, jb, held, cap, cash: Math.max(0, cap - cost), value, cost, pnl: value - cost, pnlPct: cost ? (value / cost - 1) * 100 : 0, empty: !held.length});
 }
 function valIdeal(held) {
-  const v = S.val || {}, rl = v.rule || {}, n = rl.n || 5, keep = rl.keep || n + 2, per = rl.per_branch || 2;
+  const v = S.val || {}, rl = v.rule || {}, n = rl.n || 5, keep = rl.keep || n + 2, per = rl.per_branch || null;
   const ok = (v.list || []).filter(r => r.ok && r.rank).sort((a, b) => a.rank - b.rank), pick = [];
   for (const r of ok) if (held.has(r.key) && r.rank <= keep && pick.length < n) pick.push({key: r.key, via: 'halten', r});
   for (const r of ok) {
     if (pick.length >= n) break;
-    if (!pick.some(p => p.key === r.key) && pick.filter(p => p.r.branch === r.branch).length < per) pick.push({key: r.key, via: 'neu', r});
+    if (!pick.some(p => p.key === r.key) && (!per || pick.filter(p => p.r.branch === r.branch).length < per)) pick.push({key: r.key, via: 'neu', r});
   }
   return {n, keep, per, items: pick, ok: ok.length};
 }
