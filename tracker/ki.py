@@ -492,11 +492,11 @@ def paper(prev, rows, ib, fx, today):
 DEP = "jakob"     # Depot Jakob folgt der KI-Strategie (Jakobs Wunsch vom 30.11.2026), Wachstums-Momentum hat ein eigenes Depot
 
 
-def held_dep(pf, fx):
-    """Gehaltene Titel im Depot Jakob mit Einstand in Euro (Durchschnitt, zum heutigen Wechselkurs). Eine Buchung mit `alias`
+def held_dep(pf, fx, dep=DEP):
+    """Gehaltene Titel im Depot Jakob (bzw. dep) mit Einstand in Euro (Durchschnitt, zum heutigen Wechselkurs). Eine Buchung mit `alias`
     zählt als die Aktie mit diesem Kürzel (wie screen._held)."""
     qty, cost = {}, {}
-    txs = sorted((t for t in pf.get("transactions") or [] if (t.get("depot") or "main") == DEP), key=lambda t: str(t.get("date") or ""))
+    txs = sorted((t for t in pf.get("transactions") or [] if (t.get("depot") or "main") == dep), key=lambda t: str(t.get("date") or ""))
     for t in txs:
         if t.get("type") not in ("buy", "sell"):
             continue

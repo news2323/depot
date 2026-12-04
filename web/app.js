@@ -96,10 +96,11 @@ const emptyPf = () => ({version: 1, base_currency: 'EUR', transactions: [], watc
 async function loadAll() {
   S.loading = true; S.err = '';
   try {
-    const [pf, market, daily, analysis, digest, state, profiles, smart, screen, ki] = await Promise.all(
-      ['portfolio.json', 'market.json', 'daily.json', 'analysis.json', 'digest.json', 'state.json', 'profiles.json', 'smart.json', 'screen.json', 'ki.json']
-        .map(n => /^(profiles|smart|screen|ki)\.json$/.test(n) ? store.get(n).catch(() => null) : store.get(n)));   // nur die Zusatzdateien dürfen fehlen
+    const [pf, market, daily, analysis, digest, state, profiles, smart, screen, ki, val] = await Promise.all(
+      ['portfolio.json', 'market.json', 'daily.json', 'analysis.json', 'digest.json', 'state.json', 'profiles.json', 'smart.json', 'screen.json', 'ki.json', 'value.json']
+        .map(n => /^(profiles|smart|screen|ki|value)\.json$/.test(n) ? store.get(n).catch(() => null) : store.get(n)));   // nur die Zusatzdateien dürfen fehlen
     S.ki = ki || null; S.kir = Object.fromEntries(((ki || {}).list || []).map(r => [r.key, r]));
+    S.val = val || null; S.valr = Object.fromEntries(((val || {}).list || []).map(r => [r.key, r]));
     S.profiles = profiles || {}; S.smart = smart || null;
     S.screen = screen || null; S.scr = Object.fromEntries(((screen || {}).list || []).map(r => [r.key, r]));
     S.pf = Object.assign(emptyPf(), pf || {});
@@ -210,7 +211,7 @@ const px = (key, v, day) => money(toShow(key, v, day), showCur(key));
 function ratingOf(key) { const v = D(key).valuation; return !v || v.score == null ? null : (v.rating ?? Math.max(1, Math.min(10, Math.floor(6 + 3 * v.score)))); }
 const tierOf = r => r == null ? null : r <= 2 ? 0 : r <= 4 ? 1 : r <= 6 ? 2 : r <= 8 ? 3 : 4;
 const isFund = key => !isCoin(key) && (A(key).type === 'ETF' || /\b(ETF|ETC|UCITS)\b/i.test(A(key).name || D(key).name || ''));
-const nameOf = key => A(key).name || D(key).name || ((S.scr || {})[key] || {}).name || ((S.kir || {})[key] || {}).name || key.split(':')[1];
+const nameOf = key => A(key).name || D(key).name || ((S.scr || {})[key] || {}).name || ((S.kir || {})[key] || {}).name || ((S.valr || {})[key] || {}).name || key.split(':')[1];
 /* Umgangssprachlicher Name (Jakobs Wunsch vom 19.11.2026): „Apple“ statt „Apple Inc.“ oder AAPL, Kürzel nur, wo man sie so sagt
    (AMD, SAP, UBS). Firmenzusätze werden abgeschnitten, einige Namen fest vorgegeben. ETFs nach ihrem Index bzw. Thema. */
 const SHORT = {'stock:GOOGL': 'Google', 'stock:GOOG': 'Google', 'stock:AMD': 'AMD', 'stock:MC.PA': 'LVMH', 'stock:LHA.DE': 'Lufthansa',
@@ -247,9 +248,9 @@ function priceAt(key, day) {
 const depots = () => (S.pf.depots && S.pf.depots.length ? S.pf.depots : [{id: 'main', name: 'Hauptdepot'}]);
 const depOf = t => t.depot || 'main';
 const depName = id => (depots().find(d => d.id === id) || {}).name || id;
-// Unterdepots (Jakobs Wunsch vom 30.11.2026): Momentum gehört zu Jakob. In Übersicht und Positionen zählt es unter „Jakob“ mit,
+// Unterdepots (Jakobs Wunsch vom 30.11.2026): Momentum (und seit 4.12.2026 Tech-Value) gehört zu Jakob. In Übersicht und Positionen zählt es unter „Jakob“ mit,
 // für die Strategien und beim Prüfen eines Verkaufs bleiben die Depots getrennt (calcFor, exakt).
-const SUB_DEP = {momentum: 'jakob'};
+const SUB_DEP = {momentum: 'jakob', value: 'jakob'};   // Tech-Value seit 4.12.2026
 const topDep = id => SUB_DEP[id] || id;
 const depLabel = id => SUB_DEP[id] ? `${depName(SUB_DEP[id])} · ${depName(id)}` : depName(id);
 try { S.dep = topDep(localStorage.getItem('depot_dep') || 'all'); } catch (e) { S.dep = 'all'; }
@@ -1118,3 +1119,49 @@ function kiDepBook() {
   const cap = Math.max(KI_CAP, jb.cost);
   return (S._kd = {jb, held, cap, cash: Math.max(0, cap - jb.cost), value: jb.value, cost: jb.cost, pnl: jb.value - jb.cost, pnlPct: jb.cost ? (jb.value / jb.cost - 1) * 100 : 0});
 }
+/* ---------------------------------------------------------------- Tech-Value (Jakobs Wunsch vom 4.12.2026)
+   Dritte Strategie: Value Investing in wachsende Tech-Firmen (tracker/value.py → value.json), eigenes Depot Tech-Value, ein
+   Unterdepot von Jakob. Ziel: die 5 Titel mit dem niedrigsten PEG unter denen, die alle Filter erfüllen (Umsatz +10 %, Gewinn,
+   1 Mrd. $ Umsatz, 7 Punkte), höchstens 2 je Branche; gehaltene bleiben bis Rang 7. Gleiche Regel in tracker/value.py (ideal):
+   beide Stellen ändern. Startbetrag 5.000 € (value.CAP_EUR). */
+const VAL_DEP = 'value', VAL_CAP = 5000;
+function valBook() {
+  if (S._vb !== undefined) return S._vb;
+  const has = depots().some(x => x.id === VAL_DEP), jb = has ? calcFor(VAL_DEP) : null, held = jb ? jb.held.filter(p => p.value > 0) : [];
+  const cost = held.length ? jb.cost : 0, value = held.length ? jb.value : 0, cap = Math.max(VAL_CAP, cost);
+  return (S._vb = {has, jb, held, cap, cash: Math.max(0, cap - cost), value, cost, pnl: value - cost, pnlPct: cost ? (value / cost - 1) * 100 : 0, empty: !held.length});
+}
+function valIdeal(held) {
+  const v = S.val || {}, rl = v.rule || {}, n = rl.n || 5, keep = rl.keep || n + 2, per = rl.per_branch || 2;
+  const ok = (v.list || []).filter(r => r.ok && r.rank).sort((a, b) => a.rank - b.rank), pick = [];
+  for (const r of ok) if (held.has(r.key) && r.rank <= keep && pick.length < n) pick.push({key: r.key, via: 'halten', r});
+  for (const r of ok) {
+    if (pick.length >= n) break;
+    if (!pick.some(p => p.key === r.key) && pick.filter(p => p.r.branch === r.branch).length < per) pick.push({key: r.key, via: 'neu', r});
+  }
+  return {n, keep, per, items: pick, ok: ok.length};
+}
+// Warum ein gehaltener Titel nicht mehr ins Ziel gehört (wie value.why_out)
+function valWhy(r, ib) {
+  if (!r) return 'keine Kennzahlen mehr';
+  const bad = (r.checks || []).filter(c => !c[1]).map(c => c[2]);
+  return bad.length ? 'Filter nicht erfüllt: ' + bad.join(', ') : `nur noch Rang ${r.rank || '–'}, gehalten wird bis Rang ${ib.keep}`;
+}
+// Plan für das Depot Tech-Value: Bestand mit Wort, fehlende Zieltitel. Ziel je Platz = Startbetrag ÷ 5 (bzw. Einstand ÷ 5, wenn
+// größer). Freies Geld geht an neue Titel und füllt gehaltene Zieltitel bis zum Ziel auf (Nachkaufen). Ein leeres Depot kauft sofort.
+function valPlan() {
+  if (S._vp !== undefined) return S._vp;
+  if (!S.val || !S.val.list) return (S._vp = null);
+  const b = valBook(), heldK = new Set(b.held.map(p => stratKey(p.key))), ib = valIdeal(heldK);
+  const inId = new Set(ib.items.map(x => x.key)), per = b.cap / Math.max(1, ib.n), rv = k => (S.valr || {})[k] || null;
+  const rows = b.held.map(p => { const k = stratKey(p.key), r = rv(k); return {key: p.key, k, h: p, r, w: inId.has(k) ? 'Halten' : 'Verkaufen', why: inId.has(k) ? '' : valWhy(r, ib), amt: 0, tgt: inId.has(k) ? per : 0}; });
+  for (const it of ib.items) if (!rows.some(r => r.k === it.key)) rows.push({key: it.key, k: it.key, h: null, r: rv(it.key), w: 'Kaufen', why: '', amt: per, tgt: per});
+  for (const r of rows) if (r.h && r.tgt && per - r.h.value >= 50) { r.amt = per - r.h.value; r.w = 'Nachkaufen'; }
+  // Verkäufe und Käufe fallen auf denselben Tag: der Erlös steht für die Käufe bereit
+  const avail = b.cash + rows.filter(r => r.w === 'Verkaufen').reduce((t, r) => t + r.h.value, 0);
+  const need = rows.reduce((t, r) => t + r.amt, 0), f = need > avail ? avail / need : 1;
+  for (const r of rows) { r.amt *= f; if (r.w === 'Nachkaufen' && r.amt < 25) { r.amt = 0; r.w = 'Halten'; } }
+  rows.sort((a, b2) => (RULE_ORDER[a.w] ?? 9) - (RULE_ORDER[b2.w] ?? 9) || ((a.r || {}).rank || 99) - ((b2.r || {}).rank || 99));
+  return (S._vp = {b, ib, per, rows, inId, avail});
+}
+
