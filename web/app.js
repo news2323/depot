@@ -248,8 +248,9 @@ const depots = () => (S.pf.depots && S.pf.depots.length ? S.pf.depots : [{id: 'm
 const depOf = t => t.depot || 'main';
 const depName = id => (depots().find(d => d.id === id) || {}).name || id;
 // Unterdepots (Jakobs Wunsch vom 30.11.2026): Momentum gehört zu Jakob. In Übersicht und Positionen zählt es unter „Jakob“ mit,
-// für die Strategien und beim Prüfen eines Verkaufs bleiben die Depots getrennt (calcFor, exakt).
-const SUB_DEP = {momentum: 'jakob'};
+// für die Strategien und beim Prüfen eines Verkaufs bleiben die Depots getrennt (calcFor, exakt). Einzeltitel (Jakobs Wunsch vom
+// 8.12.2026): Käufe von Jakob außerhalb beider Strategien.
+const SUB_DEP = {momentum: 'jakob', einzel: 'jakob'};
 const topDep = id => SUB_DEP[id] || id;
 const depLabel = id => SUB_DEP[id] ? `${depName(SUB_DEP[id])} · ${depName(id)}` : depName(id);
 try { S.dep = topDep(localStorage.getItem('depot_dep') || 'all'); } catch (e) { S.dep = 'all'; }
