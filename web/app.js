@@ -808,7 +808,7 @@ const QUESTIONS = [
   {id: 'stop', q: 'Verkaufen, wenn ein Titel 25 % unter sein Hoch seit dem Kauf fällt?', why: 'Backtest über 10 Jahre: ohne Stopp 40,1 % pro Jahr und −55 % größter Rückgang, mit Stopp 37,0 % und −49 %.', o: [['none', 'Nein, ohne Stopp'], ['t25', 'Ja, mit Stopp']]},
   {id: 'positions', core: 1, q: 'Wie viele Aktien willst du halten?', why: 'Backtest ohne Stopp, höchstens 30 % je Titel, gehalten bis 2 Ränge dahinter: 4 Titel 37,4 % (je nach Stichtag bis −67 %), 5 Titel 40,1 %, 6 Titel 38,3 %, 7 Titel 34,8 %, 8 Titel 32,4 % pro Jahr. Weniger Titel heißt größere Einzelpositionen.', o: [[4, '4'], [5, '5'], [6, '6'], [7, '7'], [8, '8']]},
   {id: 'min_pos', core: 1, q: 'Wie groß soll eine Position mindestens sein?', o: [[250, '250 €'], [500, '500 €'], [1000, '1.000 €']]},
-  {id: 'capital', q: 'Mit wie viel startest du das Depot Momentum?', why: 'Grundlage für die Beträge im Ziel, bis das Depot größer ist.', o: [[2500, '2.500 €'], [5000, '5.000 €'], [10000, '10.000 €'], [20000, '20.000 €']]},
+  {id: 'capital', q: 'Mit wie viel startest du das Depot Momentum?', why: 'Grundlage für die Beträge im Ziel, bis das Depot größer ist.', o: [[2500, '2.500 €'], [3000, '3.000 €'], [5000, '5.000 €'], [10000, '10.000 €'], [20000, '20.000 €']]},
   {id: 'monthly', q: 'Wie viel legst du jeden Monat neu an?', o: [[0, 'Nichts'], [250, '250 €'], [500, '500 €'], [1000, '1.000 €'], [2000, '2.000 €']]},
   {id: 'rate', q: 'Wohin soll die Monatsrate gehen?', o: [['gap', 'Was am meisten fehlt'], ['split', 'Gleich auf alle']]},
   {id: 'on_loss', core: 1, q: 'Was tust du bei starken Verlusten?', o: [['buy', 'Nachkaufen, wenn die These hält'], ['hold', 'Halten'], ['sell', 'Verkaufen']]},
